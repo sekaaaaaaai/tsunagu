@@ -14,6 +14,8 @@ https://tsunagu-mobile-preview.amusedharp20.chatgpt.site
 
 CloudflareリソースはChatGPT Sitesの管理環境にあり、ユーザー個人のCloudflareアカウントへはデプロイしていません。個人のCloudflareアカウントの認証・課金設定は行っていません。
 
+ホーム画面に追加すると、専用アイコンと「tsunagu」の名前で開けます。iPhoneはSafariの共有メニューから「ホーム画面に追加」、AndroidはChromeのメニューから「ホーム画面に追加」または「アプリをインストール」を選びます。先にアプリを開いてログインしてください。実機での追加操作は未確認です。オフライン利用には対応していません。
+
 ## 初版の機能
 
 - 名刺の登録・詳細・編集・削除。氏名だけでも登録可能。
