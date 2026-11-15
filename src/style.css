@@ -105,3 +105,34 @@ input, textarea, select { caret-color: var(--green); }
   .theme-control select { min-width: 105px; padding: 6px 9px; }
 }
 @media (pointer: coarse) { .theme-control select { min-height: 44px; font-size: 16px; } }
+
+/* Compact registration, durable draft status, and list ordering. */
+.sort-filter { width: 168px; flex-shrink: 0; }
+.sort-filter select { min-height: 47px; }
+.form-quick-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 30px; align-items: start; }
+.quick-fields { display: grid; gap: 20px; }
+.form-details { margin-top: 25px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0 0 18px; }
+.form-details summary { padding: 18px 0 0; color: var(--green); cursor: pointer; font-weight: 500; }
+.form-details summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.form-details summary > span { margin-left: 8px; font-weight: 400; }
+.form-details > .fields { margin-top: 23px; }
+.draft-save-status { margin: -10px 0 22px; color: var(--muted); font-size: 12px; display: flex; align-items: center; flex-wrap: wrap; gap: 5px 10px; }
+.draft-save-status p { flex-basis: 100%; overflow-wrap: anywhere; }
+.draft-save-status .text-button { padding: 2px 0; }
+.draft-save-error { color: var(--error-text); background: var(--error-background); padding: 12px 14px; border-radius: 8px; }
+.draft-choice-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.form-actions { flex-wrap: wrap; }
+@media(max-width: 1050px) and (min-width: 761px) { .toolbar { flex-wrap: wrap; } .search-field { flex-basis: 100%; } .tag-filter, .sort-filter { flex: 1; width: auto; } }
+@media(max-width: 760px) {
+  .toolbar .tag-filter, .toolbar .sort-filter { flex: 1; min-width: 0; width: auto; }
+  .toolbar .tag-filter select, .toolbar .sort-filter select { min-height: 44px; height: 44px; padding: 7px 9px; font-size: 16px; }
+  .form-quick-layout { grid-template-columns: minmax(0, 1fr); gap: 21px; }
+  .quick-fields { gap: 17px; }
+  .form-quick-layout .upload { padding: 17px; gap: 8px; }
+  .form-quick-layout .upload-icon { font-size: 26px; }
+  .form-details summary > span { display: block; margin-left: 17px; margin-top: 3px; }
+  .form-actions .button { flex: 1 1 calc(50% - 6px); padding-left: 10px; padding-right: 10px; }
+  .form-actions > .text-button { flex: 1 1 100%; padding: 4px 0; min-height: 44px; }
+  .draft-choice-actions { flex-direction: column; }
+  .draft-save-status { font-size: 11px; }
+}

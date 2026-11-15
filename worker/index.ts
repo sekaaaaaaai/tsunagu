@@ -18,6 +18,37 @@ function card(r: CardRow) {
     favorite: Boolean(r.favorite), hasImage: Boolean(r.image_key), version: r.version,
     createdAt: r.created_at, updatedAt: r.updated_at };
 }
+function draft(r: CardRow) {
+  return { id: r.id, cardId: r.card_id, cardVersion: r.card_version,
+    fields: JSON.parse(String(r.fields_json)), version: r.version, updatedAt: r.updated_at };
+}
+function draftFields(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) fail(400, '下書きの入力内容を確認してください。');
+  const input = value as Record<string, unknown>, out: Record<string, string> = {};
+  for (const [key, limit] of Object.entries(fields)) {
+    const v = input[key] === undefined ? '' : input[key];
+    if (typeof v !== 'string' || v.length > limit) fail(400, `${key}の入力が長すぎるか、形式が正しくありません。`);
+    out[key] = v as string;
+  }
+  return out;
+}
+function draftVersion(req: Request, allowZero = false) {
+  const raw = req.headers.get('if-match');
+  if (!raw || !(allowZero ? /^(0|[1-9]\d{0,8})$/ : /^[1-9]\d{0,8}$/).test(raw)) fail(400, '下書きの更新番号を確認してください。');
+  return Number(raw);
+}
+function uuid(value: unknown) {
+  return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+function encodeCursor(value: unknown) {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+function decodeCursor(raw: string) {
+  if (raw.length > 4096 || !/^[A-Za-z0-9_-]+$/.test(raw)) throw Error('Invalid cursor');
+  const bytes = Uint8Array.from(atob(raw.replaceAll('-', '+').replaceAll('_', '/')), x => x.charCodeAt(0));
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+}
 function validated(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) fail(400, '入力内容を確認してください。');
   const input = value as Record<string, unknown>;
@@ -90,6 +121,7 @@ app.use('/api/*', async (c, next) => {
 app.get('/health', async c => {
   try {
     await c.env.DB.prepare('SELECT id FROM cards LIMIT 0').all();
+    await c.env.DB.prepare('SELECT owner_id FROM drafts LIMIT 0').all();
     return c.json({ status: 'ok', version: '0.1.0' }, 200, { 'Cache-Control': 'no-store' });
   } catch { return c.json({ status: 'unavailable' }, 503, { 'Cache-Control': 'no-store' }); }
 });
@@ -102,9 +134,47 @@ app.get('/api/tags', async c => {
   const { results } = await c.env.DB.prepare("SELECT DISTINCT tag FROM cards WHERE owner_id = ? AND tag != '' ORDER BY tag LIMIT 100").bind(c.get('owner')).all<{tag:string}>();
   return c.json({ tags: results.map(r => r.tag) });
 });
+app.get('/api/draft', async c => {
+  const r = await c.env.DB.prepare('SELECT * FROM drafts WHERE owner_id = ?').bind(c.get('owner')).first<CardRow>();
+  return c.json({ draft: r ? draft(r) : null });
+});
+app.put('/api/draft', async c => {
+  const version = draftVersion(c.req.raw, true), input = await jsonBody(c.req.raw), data = draftFields(input.fields);
+  if (!uuid(input.id)) fail(400, '下書きの登録番号を確認してください。');
+  if (input.cardId !== null && (typeof input.cardId !== 'string' || !input.cardId || input.cardId.length > 80)) fail(400, '下書きの名刺を確認してください。');
+  if (input.cardId === null ? input.cardVersion !== null : !Number.isSafeInteger(input.cardVersion) || input.cardVersion < 1 || input.cardVersion > 999999999) fail(400, '下書きの名刺更新番号を確認してください。');
+  const owner = c.get('owner');
+  if (input.cardId !== null) await owned(c.env.DB, owner, input.cardId);
+  const now = new Date().toISOString();
+  const result = version === 0
+    ? await c.env.DB.prepare('INSERT INTO drafts (owner_id,id,card_id,card_version,fields_json,version,updated_at) VALUES (?,?,?,?,?,1,?) ON CONFLICT(owner_id) DO NOTHING')
+      .bind(owner, input.id, input.cardId, input.cardVersion, JSON.stringify(data), now).run()
+    : await c.env.DB.prepare('UPDATE drafts SET card_id=?,card_version=?,fields_json=?,version=version+1,updated_at=? WHERE owner_id=? AND id=? AND version=?')
+      .bind(input.cardId, input.cardVersion, JSON.stringify(data), now, owner, input.id, version).run();
+  if (!result.meta.changes) fail(409, '別の画面で下書きが変更されています。保存済みの下書きを確認してください。');
+  return c.json({ draft: { id: input.id, cardId: input.cardId, cardVersion: input.cardVersion,
+    fields: data, version: version + 1, updatedAt: now } });
+});
+app.delete('/api/draft', async c => {
+  const version = draftVersion(c.req.raw), id = c.req.header('X-Draft-Id');
+  if (!uuid(id)) fail(400, '削除する下書きの登録番号を確認してください。');
+  const owner = c.get('owner');
+  const result = await c.env.DB.prepare('DELETE FROM drafts WHERE owner_id=? AND id=? AND version=?').bind(owner, id, version).run();
+  if (!result.meta.changes) {
+    const r = await c.env.DB.prepare('SELECT id FROM drafts WHERE owner_id=?').bind(owner).first();
+    if (r) fail(409, '別の画面で下書きが変更されています。保存済みの下書きを確認してください。');
+  }
+  return c.json({ deleted: true });
+});
 app.get('/api/cards', async c => {
   const owner = c.get('owner'), terms = (c.req.query('q') || '').slice(0,120).normalize('NFKC').trim().split(/\s+/).filter(Boolean).slice(0,5).map(normalize);
   const tag = (c.req.query('tag') || '').slice(0,40), favorite = c.req.query('favorite') === '1';
+  const sort = c.req.query('sort') || 'newest';
+  const sorts = { newest: ['created_at', 'DESC', 80], name: ['name', 'ASC', 80], company: ['company', 'ASC', 120], metOn: ['met_on', 'DESC', 10] } as const;
+  if (!Object.hasOwn(sorts, sort)) fail(400, '並べ替えの指定が正しくありません。');
+  const [column, direction, maxPositionLength] = sorts[sort as keyof typeof sorts];
+  const scopeBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([owner, sort, terms, tag, favorite])));
+  const scope = Array.from(new Uint8Array(scopeBytes), v => v.toString(16).padStart(2,'0')).join('');
   const conditions = ['owner_id = ?']; const values: (string | number)[] = [owner];
   for (const term of terms) { conditions.push("search_text LIKE ? ESCAPE '\\'"); values.push('%' + term.replace(/[\\%_]/g, x => '\\' + x) + '%'); }
   if (tag) { conditions.push('tag = ?'); values.push(tag); }
@@ -116,14 +186,18 @@ app.get('/api/cards', async c => {
     : count;
   const cursor = c.req.query('cursor');
   if (cursor) {
-    try { const parsed = JSON.parse(atob(cursor)); if (!Array.isArray(parsed) || parsed.length !== 2 || !parsed.every(v => typeof v === 'string' && v.length < 80)) throw Error();
-      conditions.push('(created_at < ? OR (created_at = ? AND id < ?))'); values.push(parsed[0], parsed[0], parsed[1]);
+    try { const parsed = decodeCursor(cursor);
+      if (!parsed || parsed.v !== 2 || parsed.scope !== scope || !Array.isArray(parsed.position) || parsed.position.length !== 2
+        || typeof parsed.position[0] !== 'string' || parsed.position[0].length > maxPositionLength
+        || typeof parsed.position[1] !== 'string' || !parsed.position[1] || parsed.position[1].length > 128) throw Error();
+      const operator = direction === 'ASC' ? '>' : '<';
+      conditions.push(`(${column} ${operator} ? OR (${column} = ? AND id ${operator} ?))`); values.push(parsed.position[0], parsed.position[0], parsed.position[1]);
     } catch { fail(400, 'ページの指定が正しくありません。'); }
   }
-  const { results } = await c.env.DB.prepare('SELECT * FROM cards WHERE ' + conditions.join(' AND ') + ' ORDER BY created_at DESC, id DESC LIMIT 51').bind(...values).all<CardRow>();
+  const { results } = await c.env.DB.prepare('SELECT * FROM cards WHERE ' + conditions.join(' AND ') + ` ORDER BY ${column} ${direction}, id ${direction} LIMIT 51`).bind(...values).all<CardRow>();
   const page = results.slice(0,50); const last = page.at(-1);
   return c.json({ cards: page.map(card), count: count?.count || 0, total: total?.count || 0,
-    nextCursor: results.length > 50 && last ? btoa(JSON.stringify([last.created_at, last.id])) : null });
+    nextCursor: results.length > 50 && last ? encodeCursor({ v: 2, scope, position: [last[column], last.id] }) : null });
 });
 app.post('/api/cards', async c => {
   const input = await jsonBody(c.req.raw), data = validated(input);

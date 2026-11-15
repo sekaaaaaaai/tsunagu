@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { Miniflare } from 'miniflare';
 
 let mf,db;
@@ -8,8 +8,10 @@ const url='https://tsunagu.test';
 before(async()=>{
   mf=new Miniflare({modules:true,scriptPath:'dist/server/index.js',compatibilityDate:'2026-07-01',cf:false,d1Databases:{DB:'test-db'},r2Buckets:{BUCKET:'test-images'}});
   db=await mf.getD1Database('DB');
-  const sql=await readFile('drizzle/0000_concerned_lionheart.sql','utf8');
-  for(const statement of sql.split('--> statement-breakpoint'))if(statement.trim())await db.prepare(statement).run();
+  for(const filename of (await readdir('drizzle')).filter(name=>name.endsWith('.sql')).sort()){
+    const sql=await readFile('drizzle/'+filename,'utf8');
+    for(const statement of sql.split('--> statement-breakpoint'))if(statement.trim())await db.prepare(statement).run();
+  }
 });
 after(async()=>{await mf?.dispose();});
 const req=(path,{owner='alice',method='GET',body,version,origin=url,headers={}}={})=>mf.dispatchFetch(url+path,{method,headers:{...(owner?{'oai-authenticated-user-id':owner}:{}),...(method==='GET'?{}:{Origin:origin}),...(body===undefined?{}:{'Content-Type':'application/json'}),...(version?{'If-Match':String(version)}:{}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
@@ -102,6 +104,80 @@ test('cursor pagination has no duplicates when creation dates are equal',async()
  const first=await (await req('/api/cards',{owner})).json();assert.equal(first.cards.length,50);assert.equal(first.count,55);assert.ok(first.nextCursor);
  const second=await (await req('/api/cards?cursor='+encodeURIComponent(first.nextCursor),{owner})).json();assert.equal(second.cards.length,5);assert.equal(second.nextCursor,null);assert.equal(new Set([...first.cards,...second.cards].map(c=>c.id)).size,55);
  assert.equal((await req('/api/cards?cursor=invalid',{owner})).status,400);
+});
+test('all list sorts paginate stable ties, preserve UTF-8 values, and place missing exchange dates last',async()=>{
+ const owner='sort-owner';
+ const fixtures=Array.from({length:57},(_,i)=>({
+   id:'sort-'+String(i).padStart(3,'0'),name:i<3?'Aさん':'佐藤',company:i<4?'A社':'会社',
+   met_on:i<12?'':i<30?'2026-10-01':'2026-11-15',created_at:i<20?'2026-11-01T00:00:00.000Z':'2026-11-02T00:00:00.000Z',
+ }));
+ await db.batch(fixtures.map(c=>db.prepare('INSERT INTO cards(id,owner_id,name,company,met_on,search_text,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').bind(c.id,owner,c.name,c.company,c.met_on,'佐藤会社',c.created_at,c.created_at)));
+ for(const [sort,key,direction] of [['newest','created_at',-1],['name','name',1],['company','company',1],['metOn','met_on',-1]]){
+   const first=await (await req('/api/cards?sort='+sort,{owner})).json();assert.equal(first.cards.length,50,sort);assert.ok(first.nextCursor,sort);
+   const second=await (await req('/api/cards?'+new URLSearchParams({sort,cursor:first.nextCursor}),{owner})).json();assert.equal(second.cards.length,7,sort);assert.equal(second.nextCursor,null,sort);
+   const actual=[...first.cards,...second.cards];
+   const expected=fixtures.slice().sort((a,b)=>(a[key]<b[key]?-1:a[key]>b[key]?1:a.id<b.id?-1:a.id>b.id?1:0)*direction);
+   assert.deepEqual(actual.map(c=>c.id),expected.map(c=>c.id),sort);
+   assert.equal(new Set(actual.map(c=>c.id)).size,57,sort);
+   if(sort==='metOn'){const values=actual.map(c=>c.metOn);const missing=values.indexOf('');assert.ok(missing>0);assert.ok(values.slice(missing).every(value=>value===''));}
+ }
+});
+test('pagination cursor is bound to sort, search, tag, favorites and current owner; old cursors are rejected',async()=>{
+ const owner='sort-owner';
+ const first=await (await req('/api/cards',{owner})).json();assert.ok(first.nextCursor);
+ for(const query of [{sort:'name'},{q:'佐藤'},{tag:'取引先'},{favorite:'1'}]){
+   const response=await req('/api/cards?'+new URLSearchParams({...query,cursor:first.nextCursor}),{owner});assert.equal(response.status,400,JSON.stringify(query));
+ }
+ assert.equal((await req('/api/cards?'+new URLSearchParams({cursor:first.nextCursor}),{owner:'different-sort-owner'})).status,400);
+ const legacy=btoa(JSON.stringify(['2026-11-01T00:00:00.000Z','sort-001']));
+ assert.equal((await req('/api/cards?'+new URLSearchParams({cursor:legacy}),{owner})).status,400);
+ for(const sort of ['invalid','__proto__','toString'])assert.equal((await req('/api/cards?sort='+sort,{owner})).status,400);
+});
+test('draft creation preserves unfinished raw text and isolates owners',async()=>{
+ const owner='draft-owner',id=crypto.randomUUID();
+ const empty=await req('/api/draft',{owner});assert.equal(empty.status,200);assert.match(empty.headers.get('cache-control'),/no-store/);assert.equal((await empty.json()).draft,null);
+ const fields={name:'  ',company:' 草稿会社 ',department:'',role:'',email:'unfinished@',phone:' +81 ',metOn:'2026-',tag:' 交流会 ',note:' 前後の空白\n'};
+ const created=await req('/api/draft',{owner,method:'PUT',version:'0',body:{id,cardId:null,cardVersion:null,fields}});assert.equal(created.status,200);
+ const saved=(await created.json()).draft;assert.equal(saved.id,id);assert.equal(saved.version,1);assert.equal(saved.cardId,null);assert.equal(saved.cardVersion,null);assert.deepEqual(saved.fields,fields);assert.ok(saved.updatedAt);
+ const read=(await (await req('/api/draft',{owner})).json()).draft;assert.deepEqual(read,saved);
+ const another=await req('/api/draft',{owner:'another-draft-owner'});assert.equal((await another.json()).draft,null);
+ const otherDelete=await req('/api/draft',{owner:'another-draft-owner',method:'DELETE',version:1,headers:{'X-Draft-Id':id}});assert.equal(otherDelete.status,200);
+ assert.equal((await (await req('/api/draft',{owner})).json()).draft.id,id);
+});
+test('draft CAS prevents competing tabs from replacing or deleting each other',async()=>{
+ const owner='draft-cas-owner',id=crypto.randomUUID(),otherId=crypto.randomUUID(),payload={id,cardId:null,cardVersion:null,fields:{name:''}};
+ const created=await req('/api/draft',{owner,method:'PUT',version:'0',body:payload});assert.equal(created.status,200);
+ assert.equal((await req('/api/draft',{owner,method:'PUT',version:'0',body:payload})).status,409);
+ assert.equal((await req('/api/draft',{owner,method:'PUT',version:1,body:{...payload,id:otherId}})).status,409);
+ const updates=await Promise.all(['first','second'].map(name=>req('/api/draft',{owner,method:'PUT',version:1,body:{...payload,fields:{name}}})));
+ assert.deepEqual(updates.map(r=>r.status).sort(),[200,409]);
+ assert.equal((await req('/api/draft',{owner,method:'DELETE',version:1,headers:{'X-Draft-Id':id}})).status,409);
+ assert.equal((await req('/api/draft',{owner,method:'DELETE',version:2,headers:{'X-Draft-Id':otherId}})).status,409);
+ assert.equal((await req('/api/draft',{owner,method:'DELETE',version:2})).status,400);
+ assert.equal((await req('/api/draft',{owner,method:'DELETE',version:2,headers:{'X-Draft-Id':id}})).status,200);
+ assert.equal((await req('/api/draft',{owner,method:'DELETE',version:2,headers:{'X-Draft-Id':id}})).status,200);
+ assert.equal((await (await req('/api/draft',{owner})).json()).draft,null);
+ assert.equal((await req('/api/draft',{owner,method:'PUT',version:'0',body:{...payload,id:otherId}})).status,200);
+});
+test('parallel new drafts retain only the winning draft for the owner',async()=>{
+ const owner='parallel-draft-owner',ids=[crypto.randomUUID(),crypto.randomUUID()];
+ const responses=await Promise.all(ids.map(id=>req('/api/draft',{owner,method:'PUT',version:'0',body:{id,cardId:null,cardVersion:null,fields:{name:'入力中'}}})));
+ assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+ const winningIndex=responses.findIndex(response=>response.status===200);
+ const current=(await (await req('/api/draft',{owner})).json()).draft;assert.equal(current.id,ids[winningIndex]);assert.equal(current.version,1);
+});
+test('drafts require auth, same-origin writes, valid types and owned cards, but allow old card versions',async()=>{
+ const owner='draft-validate-owner',id=crypto.randomUUID(),payload={id,cardId:null,cardVersion:null,fields:{name:''}};
+ for(const method of ['GET','PUT','DELETE'])assert.equal((await req('/api/draft',{owner:null,method,...(method==='PUT'?{body:payload,version:'0'}:{})})).status,401);
+ assert.equal((await req('/api/draft',{owner,method:'PUT',origin:'https://other.test',version:'0',body:payload})).status,403);
+ assert.equal((await req('/api/draft',{owner,method:'PUT',body:payload})).status,400);
+ for(const fields of [[],{name:15},{name:null},{email:42},{note:'x'.repeat(2001)}])assert.equal((await req('/api/draft',{owner,method:'PUT',version:'0',body:{...payload,fields}})).status,400);
+ assert.equal((await req('/api/draft',{owner,method:'PUT',version:'0',body:{...payload,id:'not-a-uuid'}})).status,400);
+ assert.equal((await req('/api/draft',{owner,method:'PUT',version:'0',body:{...payload,cardVersion:1}})).status,400);
+ const notOwned=await create('draft-other-card-owner');
+ assert.equal((await req('/api/draft',{owner,method:'PUT',version:'0',body:{...payload,cardId:notOwned.id,cardVersion:1}})).status,404);
+ const own=await create(owner);const edit=await req('/api/cards/'+own.id,{owner,method:'PUT',version:own.version,body:{name:'updated'}});assert.equal(edit.status,200);
+ const saved=await req('/api/draft',{owner,method:'PUT',version:'0',body:{...payload,cardId:own.id,cardVersion:1}});assert.equal(saved.status,200);assert.equal((await saved.json()).draft.cardVersion,1);
 });
 test('CSV contains only the current owner and neutralizes spreadsheet formulas',async()=>{
  await create('export-owner',{name:'=HYPERLINK("https://example.com")',note:'hello,"world"\nnext line'});
