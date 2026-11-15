@@ -1,0 +1,5 @@
+{
+  "project_id": "appgprj_6af990bae4688191b33323e8efae5765",
+  "d1": { "binding": "DB", "migrations_dir": "drizzle" },
+  "r2": { "binding": "BUCKET" }
+}

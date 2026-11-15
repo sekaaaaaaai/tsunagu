@@ -18,7 +18,11 @@ The user requires GitHub repository management, a separate branch for every feat
 
 - Japanese UI, initially for individual use and a few thousand business cards.
 - Prioritize responsiveness on free hosting tiers and mobile usability.
-- Proposed stack: React / TypeScript / Vite, Hono on Cloudflare Workers, D1 with Drizzle, R2 for private images, Google sign-in with Better Auth (validate integration during implementation).
-- The initial deliverable is a design proposal, not a production-ready app.
+- Implemented stack: React / TypeScript / Vite, Hono on Cloudflare Workers, D1 (Drizzle schema/migrations; bound prepared statements at runtime), and R2 for private images.
+- Hosted identity is Sites-managed ChatGPT sign-in using trusted dispatch headers. Do not add Google OAuth, custom sessions, local-development identities, or bypass authentication to the production Worker.
+- `.openai/hosting.json` retains the existing Site identity. Root is the application; `preview/` and `docs/mockups/` are historical mock artifacts.
+- Sites owns the hosted auth/access boundary. Keep the Site owner-private. App APIs must also check identity, ownership, Origin, and version for writes.
+- Build and run the API integration suite before deployment. Browser QA is currently unavailable; report that limit honestly.
+- The user has explicitly authorized sub-agent work. Delegate bounded tasks with separate file ownership; the main agent integrates changes and owns native Sites publication.
 - Treat card text and images as personal data. Enforce ownership in every API and private storage access.
 - Never commit credentials, `.env` secrets, real business cards, or production exports. Use synthetic fixtures only.
