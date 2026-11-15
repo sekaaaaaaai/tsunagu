@@ -6,6 +6,12 @@ type Card = { id:string;name:string;company:string;department:string;role:string
 type Draft = Pick<Card,'name'|'company'|'department'|'role'|'email'|'phone'|'metOn'|'tag'|'note'>;
 type Page = {cards:Card[];count:number;total:number;nextCursor:string|null};
 type Me = {name:string;email:string;limit:number};
+type Appearance = 'system'|'light'|'dark';
+declare global {
+ interface Window {
+  tsunaguAppearance?: {getPreference:()=>Appearance;setPreference:(value:Appearance)=>void};
+ }
+}
 const blank:Draft={name:'',company:'',department:'',role:'',email:'',phone:'',metOn:'',tag:'',note:''};
 class ApiError extends Error { constructor(message:string,public status:number){super(message);} }
 async function api<T>(path:string,options:RequestInit={}):Promise<T>{
@@ -18,6 +24,8 @@ async function api<T>(path:string,options:RequestInit={}):Promise<T>{
 }
 const json=(method:string,value:unknown,version?:number):RequestInit=>({method,headers:{'Content-Type':'application/json',...(version?{'If-Match':String(version)}:{})},body:JSON.stringify(value)});
 function App(){
+ const [appearance,setAppearance]=useState<Appearance>(()=>window.tsunaguAppearance?.getPreference()||'system');
+ useEffect(()=>{const sync=()=>setAppearance(window.tsunaguAppearance?.getPreference()||'system');window.addEventListener('tsunagu:appearance',sync);return()=>window.removeEventListener('tsunagu:appearance',sync);},[]);
  const [me,setMe]=useState<Me|null>(null),[screen,setScreen]=useState<'list'|'detail'|'form'>('list'),[favoriteOnly,setFavoriteOnly]=useState(false);
  const [q,setQ]=useState(''),[search,setSearch]=useState(''),[tag,setTag]=useState(''),[tags,setTags]=useState<string[]>([]);
  const [page,setPage]=useState<Page>({cards:[],count:0,total:0,nextCursor:null}),[selected,setSelected]=useState<Card|null>(null);
@@ -67,6 +75,7 @@ function App(){
   <aside className="sidebar"><a className="brand" href="/" aria-label="tsunagu ホーム"><span className="brand-mark" aria-hidden="true">t</span>tsunagu<span className="brand-dot">.</span></a><p className="brand-caption">出会いを、次のつながりへ。</p><nav aria-label="名刺帳"><button className={!favoriteOnly?'nav-item active':'nav-item'} onClick={()=>filterFavorites(false)}><span aria-hidden="true">▤</span>すべての名刺</button><button className={favoriteOnly?'nav-item active':'nav-item'} onClick={()=>filterFavorites(true)}><span aria-hidden="true">☆</span>お気に入り</button></nav><div className="sidebar-bottom"><span className="privacy-dot"/> 自分だけの名刺帳<p className="muted small">{me?.name||'読み込み中…'}</p><a className="small" href="/signout-with-chatgpt?return_to=%2F" target="_top">ログアウト</a></div></aside>
   <main>
    <div className="mobile-brand"><a className="brand" href="/">tsunagu<span className="brand-dot">.</span></a><div className="mobile-account"><span className="private-label">非公開</span><a href="/signout-with-chatgpt?return_to=%2F" target="_top">ログアウト</a></div></div>
+   <div className="appearance-bar"><label className="theme-control"><span>表示モード</span><select value={appearance} onChange={e=>{const next=e.target.value as Appearance;window.tsunaguAppearance?.setPreference(next);setAppearance(next);}}><option value="system">自動（端末設定）</option><option value="light">ライト</option><option value="dark">ダーク</option></select></label></div>
    {notice&&<div className="notice" role="status">✓ {notice}<button onClick={()=>setNotice('')} aria-label="お知らせを閉じる">×</button></div>}
    {error&&<div className="error" role="alert"><span>{error}</span>{loginRequired?<a href="/signin-with-chatgpt?return_to=%2F" target="_top">ログインする</a>:<button disabled={busy} onClick={()=>{if(screen==='detail'&&selected){void openCard(selected.id);}else if(screen==='list'){setError('');reload();}else setError('');}}>{screen==='detail'?'最新の内容を確認':screen==='list'?'一覧を再読み込み':'エラーを閉じる'}</button>}</div>}
    {screen==='list'&&<>

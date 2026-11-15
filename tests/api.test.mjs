@@ -17,7 +17,9 @@ async function create(owner='alice',overrides={}){const response=await req('/api
 
 test('production bundle serves same-origin assets and has a working schema',async()=>{
   const response=await req('/');assert.equal(response.status,200);assert.match(response.headers.get('content-security-policy'),/script-src 'self'/);
-  const html=await response.text();const asset=html.match(/src="([^"]+\.js)"/)[1];const js=await req(asset);assert.equal(js.status,200);assert.match(js.headers.get('cache-control'),/immutable/);
+  const html=await response.text();const asset=html.match(/src="(\/assets\/[^\"]+\.js)"/)[1];const js=await req(asset);assert.equal(js.status,200);assert.match(js.headers.get('cache-control'),/immutable/);
+  const init=await req('/theme-init.js');assert.equal(init.status,200);assert.match(init.headers.get('content-type'),/javascript/);assert.match(await init.text(),/tsunaguAppearance/);
+  assert.ok(html.indexOf('src="/theme-init.js"')<html.indexOf('rel="stylesheet"'),'Appearance must initialize before the stylesheet is rendered');
   const health=await req('/health');assert.equal(health.status,200);
 });
 test('unauthenticated APIs and cross-origin writes are rejected',async()=>{
