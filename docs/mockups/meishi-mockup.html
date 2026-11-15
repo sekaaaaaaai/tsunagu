@@ -1,0 +1,117 @@
+<div id="meishi-app" lang="ja">
+  <style>
+    #meishi-app{--m-bg:light-dark(#fafbf9,#171b19);--m-panel:light-dark(#ffffff,#202623);--m-text:light-dark(#223c32,#e2ece6);--m-sub:light-dark(#65736c,#a9b8ae);--m-line:light-dark(#e0e7e1,#39433d);--m-accent:light-dark(#235c43,#b0ddbf);--m-on:light-dark(#ffffff,#153324);--m-soft:light-dark(#eaf2eb,#2b3d31);--m-space:18px;color:var(--m-text);font:14px/1.6 system-ui,-apple-system,"Noto Sans JP",sans-serif;color-scheme:light dark}
+    #meishi-app .m-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}#meishi-app *{box-sizing:border-box}#meishi-app [hidden]{display:none!important}
+    #meishi-app button,#meishi-app input,#meishi-app textarea,#meishi-app select{font:inherit}#meishi-app button{cursor:inherit}#meishi-app button:focus-visible,#meishi-app input:focus-visible,#meishi-app textarea:focus-visible,#meishi-app select:focus-visible{outline:3px solid var(--m-accent);outline-offset:3px}
+    #meishi-app .m-shell{display:grid;grid-template-columns:178px minmax(0,1fr);background:var(--m-bg);border:1px solid var(--m-line);border-radius:16px;overflow:hidden;min-height:660px}
+    #meishi-app .m-sidebar{padding:28px 16px;background:var(--m-panel);border-right:1px solid var(--m-line);display:flex;flex-direction:column;gap:30px}
+    #meishi-app .m-brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:21px;letter-spacing:.04em}#meishi-app .m-brand i{color:var(--m-accent)}
+    #meishi-app .m-small{font-size:12px;color:var(--m-sub)}#meishi-app .m-nav{display:grid;gap:8px}
+    #meishi-app .m-nav button{padding:11px 12px;display:flex;align-items:center;gap:10px;text-align:left;border:0;background:transparent;color:var(--m-sub);border-radius:8px}
+    #meishi-app .m-nav button[aria-pressed=true]{color:var(--m-accent);background:var(--m-soft);font-weight:600}
+    #meishi-app .m-account{margin-top:auto;border-top:1px solid var(--m-line);padding-top:16px;display:flex;gap:8px;align-items:center}
+    #meishi-app .m-avatar{display:grid;place-items:center;width:38px;height:38px;flex-shrink:0;border-radius:12px;background:var(--m-soft);color:var(--m-accent);font-weight:600}
+    #meishi-app .m-main{padding:28px;min-width:0}#meishi-app .m-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:25px;padding-right:48px}
+    #meishi-app .m-eyebrow{font-size:11px;letter-spacing:.14em;color:var(--m-sub);margin-bottom:4px}#meishi-app h2{font-size:25px;line-height:1.4;font-weight:600;margin:0}#meishi-app h3{font-size:17px;margin:0;font-weight:600}
+    #meishi-app p{margin:0}#meishi-app .m-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 14px;border:1px solid var(--m-line);border-radius:8px;color:var(--m-text);background:var(--m-panel);text-decoration:none;min-height:42px}
+    #meishi-app .m-primary{background:var(--m-accent);border-color:var(--m-accent);color:var(--m-on)}#meishi-app .m-quiet{border:0;background:transparent;color:var(--m-sub);padding:8px}
+    #meishi-app .m-tools{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap}#meishi-app .m-search{position:relative;flex:1;min-width:180px}#meishi-app .m-search i{position:absolute;left:13px;top:13px;color:var(--m-sub)}
+    #meishi-app input,#meishi-app select,#meishi-app textarea{border:1px solid var(--m-line);border-radius:8px;background:var(--m-panel);color:var(--m-text);padding:10px 12px;min-width:0;max-width:100%}#meishi-app .m-search input{width:100%;padding-left:39px}
+    #meishi-app .m-list-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}#meishi-app .m-list{background:var(--m-panel);border:1px solid var(--m-line);border-radius:10px;overflow:hidden}
+    #meishi-app .m-list-head,#meishi-app .m-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 72px 36px;gap:12px;align-items:center}
+    #meishi-app .m-list-head{padding:11px 16px;color:var(--m-sub);font-size:12px;background:var(--m-bg)}#meishi-app .m-row{padding:var(--m-space) 16px;border-top:1px solid var(--m-line)}#meishi-app .m-row:first-child{border-top:0}
+    #meishi-app .m-person{display:flex;align-items:center;gap:11px;min-width:0}#meishi-app .m-name{border:0;padding:0;background:transparent;color:var(--m-text);font-weight:600;text-align:left;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:4px}#meishi-app .m-name:hover{text-decoration-color:currentColor}
+    #meishi-app .m-tag{display:inline-block;padding:3px 8px;border-radius:5px;background:var(--m-soft);color:var(--m-accent);font-size:11px;overflow-wrap:anywhere}#meishi-app .m-company{overflow-wrap:anywhere}#meishi-app .m-star{background:transparent;color:var(--m-sub);border:0;padding:8px;font-size:19px}#meishi-app .m-star[aria-pressed=true]{color:var(--m-accent)}
+    #meishi-app .m-footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:16px;font-size:12px;color:var(--m-sub)}#meishi-app .m-banner{margin-bottom:22px;display:flex;align-items:center;gap:8px;color:var(--m-sub);font-size:12px}
+    #meishi-app .m-back{margin-bottom:16px}#meishi-app .m-detail-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}#meishi-app .m-paper{background:var(--m-panel);border:1px solid var(--m-line);border-radius:9px;padding:24px;aspect-ratio:1.65;display:flex;flex-direction:column;justify-content:space-between;overflow-wrap:anywhere;border-left:5px solid var(--m-accent)}
+    #meishi-app .m-paper-name{font-size:23px;font-weight:600;letter-spacing:.1em}#meishi-app .m-meta{display:grid;grid-template-columns:65px minmax(0,1fr);gap:14px 12px;margin:22px 0}#meishi-app dt{color:var(--m-sub)}#meishi-app dd{margin:0;overflow-wrap:anywhere}#meishi-app a{color:var(--m-accent)}
+    #meishi-app .m-section{border-top:1px solid var(--m-line);padding-top:18px;margin-top:20px}#meishi-app .m-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}#meishi-app .m-form{display:grid;gap:16px}#meishi-app .m-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}#meishi-app .m-field{display:grid;gap:6px}#meishi-app .m-field input,#meishi-app .m-field textarea{width:100%}#meishi-app .m-field-wide{grid-column:1/-1}
+    #meishi-app .m-upload{padding:22px;border:1px dashed var(--m-line);border-radius:10px;background:var(--m-panel);display:grid;gap:12px}#meishi-app .m-upload input{width:100%;font-size:12px}#meishi-app .m-upload img{width:100%;max-height:180px;object-fit:contain;border-radius:6px}#meishi-app .m-empty{padding:40px 20px;text-align:center;color:var(--m-sub)}#meishi-app .m-note{white-space:pre-wrap;overflow-wrap:anywhere}#meishi-app .m-status{min-height:24px;color:var(--m-accent);font-size:12px;margin-top:12px}
+    #meishi-app[data-layout=cards] .m-list{border:0;background:transparent;display:grid;grid-template-columns:1fr 1fr;gap:12px;overflow:visible}#meishi-app[data-layout=cards] .m-list-head{display:none}#meishi-app[data-layout=cards] .m-row{border:1px solid var(--m-line);border-radius:10px;background:var(--m-panel);grid-template-columns:1fr 36px}#meishi-app[data-layout=cards] .m-company{grid-column:1}#meishi-app[data-layout=cards] .m-person{grid-column:1/-1}#meishi-app[data-layout=cards] .m-tag{justify-self:start}
+    @media(max-width:760px){#meishi-app .m-shell{grid-template-columns:1fr}#meishi-app .m-sidebar{padding:15px 18px;border-right:0;border-bottom:1px solid var(--m-line);gap:12px}#meishi-app .m-nav{display:flex;gap:4px;flex-wrap:wrap}#meishi-app .m-nav button{padding:8px}#meishi-app .m-account{display:none}#meishi-app .m-main{padding:20px}#meishi-app .m-top{padding-right:0}#meishi-app .m-brand{padding-right:85px}#meishi-app .m-detail-layout{grid-template-columns:1fr}#meishi-app .m-list-head{display:none}#meishi-app .m-row{grid-template-columns:minmax(0,1fr) 36px;gap:8px}#meishi-app .m-person{grid-column:1}#meishi-app .m-company{grid-column:1;padding-left:49px}#meishi-app .m-tag{grid-column:1;justify-self:start;margin-left:49px}#meishi-app .m-star{grid-column:2;grid-row:1}#meishi-app .m-fields{grid-template-columns:1fr}#meishi-app[data-layout=cards] .m-list{grid-template-columns:1fr}#meishi-app .m-tools select{flex:1}#meishi-app .m-search{flex-basis:100%}}
+    @media(pointer:coarse){#meishi-app button,#meishi-app input,#meishi-app select{min-height:44px}#meishi-app input,#meishi-app textarea,#meishi-app select{font-size:16px}}
+  </style>
+  <div class="m-shell">
+    <aside class="m-sidebar">
+      <div><div class="m-brand"><i data-lucide="contact-round" aria-hidden="true"></i> tsunagu</div><p class="m-small">出会いを、次のつながりへ。</p></div>
+      <nav class="m-nav" aria-label="メインメニュー">
+        <button type="button" class="cursor-interaction" data-nav="all" aria-pressed="true"><i data-lucide="contact" aria-hidden="true"></i>すべての名刺</button>
+        <button type="button" class="cursor-interaction" data-nav="favorite" aria-pressed="false"><i data-lucide="star" aria-hidden="true"></i>お気に入り</button>
+      </nav>
+      <div class="m-account"><span class="m-avatar">私</span><div>マイ名刺帳<p class="m-small">個人用ワークスペース</p></div></div>
+    </aside>
+    <main class="m-main">
+      <div class="m-banner"><i data-lucide="flask-conical" aria-hidden="true"></i>画面サンプル · データは架空／保存はこの表示中のみ</div>
+      <section id="m-list-view" aria-label="名刺一覧">
+        <header class="m-top"><div><p class="m-eyebrow">YOUR CONNECTIONS</p><h2 id="m-list-heading">すべての名刺</h2></div><button type="button" class="m-button m-primary cursor-interaction" id="m-add"><i data-lucide="plus" aria-hidden="true"></i>名刺を登録</button></header>
+        <div class="m-tools"><label class="m-search"><span class="m-sr-only">名前・会社・メモを検索</span><i data-lucide="search" aria-hidden="true"></i><input id="m-search" type="search" placeholder="名前・会社・メモで検索"></label><select id="m-tag-filter" aria-label="タグで絞り込み"><option value="">すべてのタグ</option><option>取引先</option><option>イベント</option><option>パートナー</option></select></div>
+        <div class="m-list-title"><span id="m-count" aria-live="polite">6件のつながり</span><span class="m-small">登録が新しい順</span></div>
+        <div class="m-list"><div class="m-list-head" aria-hidden="true"><span>名前 / 役職</span><span>会社</span><span>タグ</span><span>★</span></div><div id="m-rows" style="display:contents"></div></div>
+        <div class="m-footer"><span>大切なつながりを、すぐ手元に。</span><span>サンプル名刺帳</span></div>
+      </section>
+      <section id="m-detail-view" aria-label="名刺詳細" hidden></section>
+      <section id="m-form-view" aria-label="名刺登録" hidden>
+        <button type="button" class="m-button m-quiet m-back cursor-interaction" data-back>← 一覧へ戻る</button>
+        <header class="m-top"><div><p class="m-eyebrow">NEW CONNECTION</p><h2 id="m-form-title">名刺を登録</h2></div></header>
+        <form id="m-form" class="m-form">
+          <div class="m-detail-layout">
+            <div><div class="m-upload"><i data-lucide="image-plus" aria-hidden="true"></i><h3>名刺の写真</h3><p class="m-small">画像は任意。必要な情報だけでも登録できます。</p><label for="m-image">写真を選ぶ（JPEG・PNG・WebP、5MBまで）</label><input id="m-image" type="file" accept="image/jpeg,image/png,image/webp"><img id="m-image-preview" alt="選択した名刺のプレビュー" hidden></div><p class="m-small" style="margin-top:12px">この案では手入力で登録します。</p></div>
+            <div class="m-fields">
+              <label class="m-field m-field-wide">氏名 <span class="m-small">必須</span><input name="name" required maxlength="80" placeholder="例：山田 太郎"></label>
+              <label class="m-field m-field-wide">会社名<input name="company" maxlength="120" placeholder="例：株式会社つながり"></label>
+              <label class="m-field">部署<input name="department" maxlength="80" placeholder="営業部"></label><label class="m-field">役職<input name="role" maxlength="80" placeholder="マネージャー"></label>
+              <label class="m-field m-field-wide">メールアドレス<input name="email" type="email" maxlength="160" placeholder="name@example.com"></label>
+              <label class="m-field">電話番号<input name="phone" type="tel" maxlength="40" placeholder="03-0000-0000"></label><label class="m-field">交換日<input name="date" type="date"></label>
+              <label class="m-field m-field-wide">タグ<select name="tag"><option value="">未設定</option><option>取引先</option><option>イベント</option><option>パートナー</option></select></label>
+              <label class="m-field m-field-wide">メモ<textarea name="note" rows="3" maxlength="1000" placeholder="出会った場所、話したこと、次に連絡すること…"></textarea></label>
+            </div>
+          </div>
+          <div class="m-actions"><button class="m-button m-primary cursor-interaction" type="submit">登録する</button><button class="m-button cursor-interaction" type="button" data-back>キャンセル</button></div>
+        </form>
+      </section>
+      <p id="m-status" class="m-status" role="status"></p>
+    </main>
+  </div>
+</div>
+<script>
+(()=>{
+ const root=document.getElementById('meishi-app');
+ const $=s=>root.querySelector(s);
+ const initial=[
+  {id:6,name:'佐藤 美咲',company:'株式会社ノートデザイン',department:'デザイン部',role:'アートディレクター',email:'misaki.sato@example.com',phone:'03-0000-1001',date:'2026-11-12',tag:'パートナー',note:'デザイン交流会で名刺交換。来月の新規プロジェクトについて相談したい。',favorite:true},
+  {id:5,name:'田中 健太',company:'ミドリテック株式会社',department:'事業開発部',role:'マネージャー',email:'k.tanaka@example.com',phone:'03-0000-1002',date:'2026-11-10',tag:'取引先',note:'新サービスの導入について情報交換。',favorite:false},
+  {id:4,name:'鈴木 遥',company:'株式会社アトリエリンク',department:'企画部',role:'プロデューサー',email:'haruka.s@example.com',phone:'03-0000-1003',date:'2026-11-08',tag:'イベント',note:'秋のビジネス交流会でお会いした。',favorite:false},
+  {id:3,name:'高橋 直人',company:'ブルーライン合同会社',department:'開発部',role:'エンジニア',email:'n.takahashi@example.com',phone:'03-0000-1004',date:'2026-11-05',tag:'パートナー',note:'業務アプリの開発について相談。',favorite:true},
+  {id:2,name:'伊藤 葵',company:'株式会社くらしの編集室',department:'編集部',role:'エディター',email:'aoi.ito@example.com',phone:'03-0000-1005',date:'2026-11-02',tag:'取引先',note:'インタビュー企画のご担当。',favorite:false},
+  {id:1,name:'渡辺 翔',company:'コモンズ株式会社',department:'営業部',role:'チームリーダー',email:'sho.w@example.com',phone:'03-0000-1006',date:'2026-10-28',tag:'イベント',note:'地域の展示会で名刺交換。',favorite:false}
+ ];
+ const records=initial.map(r=>({...r}));let mode='all',selected=6,editing=null,imageUrl='';
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const normalize=s=>String(s).normalize('NFKC').toLocaleLowerCase('ja').replace(/\s/g,'');
+ const remember=()=>{if(window.openai?.setWidgetState)window.openai.setWidgetState({modelContent:{screen:view,filter:mode},privateContent:{screen:view,filter:mode,selectedId:selected}}).catch(()=>{});};
+ let view='list';
+ function show(v){view=v;['list','detail','form'].forEach(x=>$('#m-'+x+'-view').hidden=x!==v);$('#m-status').textContent='';}
+ function rows(){const q=normalize($('#m-search').value),tag=$('#m-tag-filter').value;const found=records.filter(r=>(mode!=='favorite'||r.favorite)&&(!tag||r.tag===tag)&&normalize([r.name,r.company,r.department,r.role,r.note].join(' ')).includes(q));
+  $('#m-count').textContent=found.length+'件のつながり';
+  $('#m-rows').innerHTML=found.length?found.map(r=>`<div class="m-row"><div class="m-person"><span class="m-avatar" aria-hidden="true">${esc(r.name.slice(0,1))}</span><div><button class="m-name cursor-interaction" type="button" data-open="${r.id}">${esc(r.name)}</button><p class="m-small">${esc(r.role||'役職未登録')}</p></div></div><div class="m-company">${esc(r.company||'会社未登録')}<p class="m-small">${esc(r.department)}</p></div><span class="m-tag">${esc(r.tag||'未設定')}</span><button type="button" class="m-star cursor-interaction" data-star="${r.id}" aria-label="${esc(r.name)}のお気に入り" aria-pressed="${r.favorite}">${r.favorite?'★':'☆'}</button></div>`).join(''):'<p class="m-empty">該当する名刺がありません。検索条件を変更してください。</p>';
+ }
+ function detail(id){const r=records.find(r=>r.id===id);if(!r){show('list');return}selected=id;
+ $('#m-detail-view').innerHTML=`<button type="button" class="m-button m-quiet m-back cursor-interaction" data-back>← 一覧へ戻る</button><header class="m-top"><div><p class="m-eyebrow">CONNECTION DETAILS</p><h2>${esc(r.name)}</h2><p class="m-small">${esc(r.company)}</p></div><button type="button" class="m-star cursor-interaction" data-star="${r.id}" aria-label="お気に入り" aria-pressed="${r.favorite}">${r.favorite?'★':'☆'}</button></header><div class="m-detail-layout"><div>${r.image?`<img src="${esc(r.image)}" alt="登録した名刺の写真" style="width:100%;border-radius:9px">`:`<div class="m-paper"><div>${esc(r.company||'会社未登録')}</div><div><p class="m-small">${esc([r.department,r.role].filter(Boolean).join(' / '))}</p><div class="m-paper-name">${esc(r.name)}</div></div><div class="m-small">${esc(r.email)}<br>${esc(r.phone)}</div></div><p class="m-small" style="margin-top:8px">名刺イメージ（入力情報から表示）</p>`}<dl class="m-meta"><dt>交換日</dt><dd>${esc(r.date||'未登録')}</dd><dt>タグ</dt><dd><span class="m-tag">${esc(r.tag||'未設定')}</span></dd></dl></div><div><h3>連絡先</h3><dl class="m-meta"><dt>メール</dt><dd>${esc(r.email||'未登録')}</dd><dt>電話</dt><dd>${esc(r.phone||'未登録')}</dd><dt>部署</dt><dd>${esc(r.department||'未登録')}</dd><dt>役職</dt><dd>${esc(r.role||'未登録')}</dd></dl><div class="m-section"><h3>メモ</h3><p class="m-note" style="margin-top:10px">${esc(r.note||'メモはまだありません。')}</p></div><div class="m-actions"><button type="button" class="m-button cursor-interaction" id="m-edit">情報を編集</button></div></div></div>`;
+ show('detail');}
+ function form(id=null){editing=id;$('#m-form').reset();$('#m-form-title').textContent=id?'名刺を編集':'名刺を登録';$('#m-form button[type=submit]').textContent=id?'変更を保存':'登録する';const r=records.find(r=>r.id===id);imageUrl=r?.image||'';if(r)for(const key of ['name','company','department','role','email','phone','date','tag','note'])$('#m-form').elements.namedItem(key).value=r[key]||'';$('#m-image-preview').hidden=!imageUrl;if(imageUrl)$('#m-image-preview').src=imageUrl;show('form');}
+ root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.hasAttribute('data-nav')){mode=b.dataset.nav;root.querySelectorAll('[data-nav]').forEach(n=>n.setAttribute('aria-pressed',n===b));$('#m-list-heading').textContent=mode==='favorite'?'お気に入り':'すべての名刺';show('list');rows();remember();}
+ if(b.hasAttribute('data-back')){show('list');rows();remember();}
+ if(b.hasAttribute('data-open')){detail(Number(b.dataset.open));remember();}
+ if(b.hasAttribute('data-star')){const r=records.find(r=>r.id===Number(b.dataset.star));r.favorite=!r.favorite;if(view==='detail')detail(r.id);rows();remember();}
+ if(b.id==='m-add'){form();remember();}if(b.id==='m-edit'){form(selected);remember();}
+ });
+ $('#m-search').addEventListener('input',rows);$('#m-tag-filter').addEventListener('change',rows);
+ $('#m-image').addEventListener('change',()=>{const file=$('#m-image').files[0];if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){$('#m-status').textContent='JPEG・PNG・WebPの5MB以下の画像を選んでください。';$('#m-image').value='';return}if(imageUrl.startsWith('blob:'))URL.revokeObjectURL(imageUrl);imageUrl=URL.createObjectURL(file);$('#m-image-preview').src=imageUrl;$('#m-image-preview').hidden=false;$('#m-status').textContent='';});
+ $('#m-form').addEventListener('submit',e=>{e.preventDefault();const data=Object.fromEntries(new FormData($('#m-form')));data.name=data.name.trim();if(!data.name){$('#m-status').textContent='氏名を入力してください。';$('#m-form').elements.namedItem('name').focus();return}let r=records.find(r=>r.id===editing);if(r)Object.assign(r,data,{image:imageUrl});else{r={...data,id:Math.max(...records.map(x=>x.id),0)+1,favorite:false,image:imageUrl};records.unshift(r)}detail(r.id);rows();$('#m-status').textContent=editing?'変更を反映しました（サンプル内のみ）。':'名刺を登録しました（サンプル内のみ）。';remember();});
+ function restore(state){const s=state?.privateContent;if(!s)return;mode=s.filter==='favorite'?'favorite':'all';root.querySelectorAll('[data-nav]').forEach(n=>n.setAttribute('aria-pressed',n.dataset.nav===mode));$('#m-list-heading').textContent=mode==='favorite'?'お気に入り':'すべての名刺';rows();if(s.screen==='detail')detail(Number(s.selectedId));else if(s.screen==='form')form();else show('list');}
+ rows();restore(window.openai?.widgetState);window.addEventListener('openai:set_globals',e=>{if(e.detail?.globals?.widgetState)restore(e.detail.globals.widgetState)});
+ const design={layout:'list',compact:false};const applyDesign=()=>{root.dataset.layout=design.layout;root.style.setProperty('--m-space',design.compact?'11px':'18px');};applyDesign();
+ if(globalThis.Tweak){const tweak=new Tweak({container:root,onChange:applyDesign});tweak.addSelect(design,'layout',{label:'一覧の表示',options:[{label:'リスト',value:'list'},{label:'カード',value:'cards'}]});tweak.addToggle(design,'compact',{label:'余白をコンパクトに'});}
+})();
+</script>
