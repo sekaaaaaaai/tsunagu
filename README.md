@@ -11,6 +11,7 @@
 - [技術構成・無料枠・実装方針](docs/architecture.md)
 - [画面モックアップの説明](docs/mockups/README.md)
 - [画面モックアップ原本](docs/mockups/meishi-mockup.html)
+- [スマートフォン向けブラウザプレビュー](preview/README.md)
 
 ## 開発ルール
 
