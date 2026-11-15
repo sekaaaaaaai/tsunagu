@@ -11,8 +11,16 @@ export const cards = sqliteTable('cards', {
   imageKey: text('image_key'), imageType: text('image_type'),
   version: integer('version').notNull().default(1),
   createdAt: text('created_at').notNull(), updatedAt: text('updated_at').notNull(),
-}, t => [index('cards_owner_created').on(t.ownerId, t.createdAt, t.id), index('cards_owner_tag').on(t.ownerId, t.tag)]);
+}, t => [index('cards_owner_created').on(t.ownerId, t.createdAt, t.id), index('cards_owner_tag').on(t.ownerId, t.tag),
+  index('cards_owner_name').on(t.ownerId, t.name, t.id), index('cards_owner_company').on(t.ownerId, t.company, t.id),
+  index('cards_owner_met_on').on(t.ownerId, t.metOn, t.id)]);
 
 export const imageGarbage = sqliteTable('image_garbage', {
   key: text('key').primaryKey(), createdAt: text('created_at').notNull(),
+});
+
+export const drafts = sqliteTable('drafts', {
+  ownerId: text('owner_id').primaryKey(), id: text('id').notNull(),
+  cardId: text('card_id'), cardVersion: integer('card_version'), fieldsJson: text('fields_json').notNull(),
+  version: integer('version').notNull().default(1), updatedAt: text('updated_at').notNull(),
 });
