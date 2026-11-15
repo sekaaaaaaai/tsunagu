@@ -11,3 +11,7 @@ coverage/
 .DS_Store
 uploads/
 backups/
+.build/
+.sites-runtime/
+.npm-cache/
+outputs/

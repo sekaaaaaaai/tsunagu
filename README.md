@@ -4,7 +4,39 @@
 
 無料のデプロイ環境でも軽快に動くことを目指す、個人向けの名刺管理アプリ。
 
-現在は技術選定と画面モックアップの段階です。本番アプリ・認証・API・クラウド保存はまだ実装していません。
+React / TypeScript / Vite、Hono / Cloudflare Workers、D1、R2で構成する個人向けアプリです。SitesのChatGPT認証で本人の名刺だけを保存・取得します。
+
+## アプリ
+
+https://tsunagu-mobile-preview.amusedharp20.chatgpt.site
+
+このChatGPTアカウントだけがアクセスできる非公開の配信先です。Safari / Chromeで開き、必要に応じてChatGPTにログインしてください。画面モックをこのURLで配信していましたが、初版のデプロイ後は実際に保存するアプリへ切り替わります。デプロイ状態はPRまたは作業報告で確認してください。
+
+## 初版の機能
+
+- 名刺の登録・詳細・編集・削除。氏名だけでも登録可能。
+- 空白区切りのAND検索、タグ絞り込み、お気に入り。
+- 名刺写真の端末内縮小と非公開保存。JPEG・PNG・WebP対応。
+- 交換日とメモ、出会いのメモのひな形、登録時の重複候補表示。
+- CSVエクスポート（写真は含まない）。
+- 所有者チェック、別オリジンからの更新拒否、更新番号による上書き競合検知。
+
+無料運用を意識し、名刺は1人3,000件、保存写真は1枚3MBまでに制限しています。OCR、CSVインポート、プッシュ通知、チーム共有、ストア配信のネイティブアプリは含みません。スマートフォンのブラウザで使うWebアプリです。
+
+## 開発と確認
+
+Node.js 24以上を使用します。
+
+```sh
+npm ci
+npm run typecheck
+npm run build
+npm test
+```
+
+テストはMiniflareのローカルD1/R2に対するAPI統合テストです。実データや本番の名刺には触れません。`npm run dev` はViteによる画面のみの開発サーバーで、認証とAPIは配信先かAPIテスト環境で確認します。
+
+DB変更時は `db/schema.ts` を更新し、`npm run db:generate` でマイグレーションを追加します。適用済みのSQLとDrizzleの履歴は変更しないでください。
 
 ## 設計資料
 
@@ -12,6 +44,8 @@
 - [画面モックアップの説明](docs/mockups/README.md)
 - [画面モックアップ原本](docs/mockups/meishi-mockup.html)
 - [スマートフォン向けブラウザプレビュー](preview/README.md)
+- [現在の構成・配信・無料運用の前提](docs/deployment.md)
+- [競合アプリから得た開発ヒント](docs/competitor-insights.md)
 
 ## 開発ルール
 

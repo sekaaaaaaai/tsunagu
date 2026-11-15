@@ -1,5 +1,7 @@
 # 技術構成案
 
+この文書は初期の技術選定時点の提案です。実装・配信の現状は [deployment.md](deployment.md) を参照してください。初版ではGoogle OAuth / Better Authの代わりにSites管理のChatGPT認証を使い、React / Hono / D1 / R2で実装しています。
+
 ## 前提と初期スコープ
 
 個人利用、名刺数は数千枚程度を出発点とする。利用人数・共有範囲・OCRの必須度は未確定。
