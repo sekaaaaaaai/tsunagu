@@ -10,7 +10,9 @@ React / TypeScript / Vite、Hono / Cloudflare Workers、D1、R2で構成する�
 
 https://tsunagu-mobile-preview.amusedharp20.chatgpt.site
 
-このChatGPTアカウントだけがアクセスできる非公開の配信先です。Safari / Chromeで開き、必要に応じてChatGPTにログインしてください。画面モックをこのURLで配信していましたが、初版のデプロイ後は実際に保存するアプリへ切り替わります。デプロイ状態はPRまたは作業報告で確認してください。
+このChatGPTアカウントだけがアクセスできる非公開の配信先です。Safari / Chromeで開き、必要に応じてChatGPTにログインしてください。初版はデプロイ済みで、以前の画面モックから実際に保存するアプリに切り替わっています。
+
+CloudflareリソースはChatGPT Sitesの管理環境にあり、ユーザー個人のCloudflareアカウントへはデプロイしていません。個人のCloudflareアカウントの認証・課金設定は行っていません。
 
 ## 初版の機能
 
