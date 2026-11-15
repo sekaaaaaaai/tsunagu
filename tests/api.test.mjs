@@ -29,6 +29,24 @@ test('unauthenticated APIs and cross-origin writes are rejected',async()=>{
   assert.equal((await req('/api/cards',{method:'POST',origin:'https://other.test',body:{name:'x'}})).status,403);
   assert.equal((await req('/api/cards',{method:'POST',body:null})).status,400);
 });
+test('home screen manifest and icons survive production binary asset packaging',async()=>{
+  const html=await (await req('/')).text();
+  assert.match(html,/<link rel="manifest" href="\/manifest.webmanifest" crossorigin="use-credentials">/);
+  assert.match(html,/<link rel="apple-touch-icon" sizes="180x180" href="\/icons\/apple-touch-icon.png">/);
+  const response=await req('/manifest.webmanifest');assert.equal(response.status,200);
+  assert.match(response.headers.get('content-type'),/application\/manifest\+json/);
+  const manifest=await response.json();
+  assert.equal(manifest.short_name,'tsunagu');assert.equal(manifest.display,'standalone');assert.equal(manifest.start_url,'/#list');
+  assert.ok(manifest.icons.some(icon=>icon.sizes==='192x192'));
+  assert.ok(manifest.icons.some(icon=>icon.sizes==='512x512'&&icon.purpose.split(' ').includes('maskable')));
+  for(const [path,size] of [...manifest.icons.map(icon=>[icon.src,Number(icon.sizes.split('x')[0])]),['/icons/apple-touch-icon.png',180],['/icons/favicon-32.png',32]]){
+    const image=await req(path);assert.equal(image.status,200);assert.equal(image.headers.get('content-type'),'image/png');
+    const bytes=Buffer.from(await image.arrayBuffer());
+    assert.deepEqual(bytes.subarray(0,8),Buffer.from([137,80,78,71,13,10,26,10]));
+    assert.equal(bytes.readUInt32BE(16),size);assert.equal(bytes.readUInt32BE(20),size);
+    assert.deepEqual(bytes,await readFile('public'+path),'PNG bytes must be preserved by the Worker bundle');
+  }
+});
 test('JSON is limited while streaming, even without a Content-Length header',async()=>{
   const body = JSON.stringify({id:crypto.randomUUID(),name:'stream',note:'あ'.repeat(7000)});
   const stream = new ReadableStream({start(controller){

@@ -298,7 +298,8 @@ app.get('*',c=>{
   const path=new URL(c.req.url).pathname;
   const asset=assets[path] || (path==='/' ? assets['/index.html'] : null);
   if(!asset)return c.text('Not found',404);
-  return c.body(asset.body,200,{'Content-Type':asset.type,'Cache-Control':path.startsWith('/assets/')?'public, max-age=31536000, immutable':'private, no-cache',
+  const body=asset.encoding==='base64'?Uint8Array.from(atob(asset.body),char=>char.charCodeAt(0)):asset.body;
+  return c.body(body,200,{'Content-Type':asset.type,'Cache-Control':path.startsWith('/assets/')?'public, max-age=31536000, immutable':'private, no-cache',
     'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'self' https://chatgpt.com https://*.chatgpt.com"});
 });
 app.onError((err,c)=>{
