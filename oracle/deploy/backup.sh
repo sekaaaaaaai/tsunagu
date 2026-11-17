@@ -16,15 +16,16 @@ case $(systemctl show --property=ActiveState --value tsunagu.service) in
 esac
 
 backup_root=/var/lib/tsunagu/backups
+postgres_bin=/usr/lib/postgresql/17/bin
 install -d -m 0700 "$backup_root"
 backup_time=$(date -u +%Y%m%dT%H%M%S%NZ)
 staging=$(mktemp -d "$backup_root/.pending.XXXXXXXX")
 trap 'rm -rf -- "$staging"' EXIT
 
-runuser -u tsunagu -- pg_dump --host=/var/run/postgresql --port=5433 \
+runuser -u tsunagu -- "$postgres_bin/pg_dump" --host=/var/run/postgresql --port=5433 \
     --dbname=tsunagu_live --format=custom > "$staging/postgresql.dump"
 tar --directory=/var/lib/tsunagu --create --gzip --file="$staging/media.tar.gz" media
-pg_restore --list "$staging/postgresql.dump" > /dev/null
+"$postgres_bin/pg_restore" --list "$staging/postgresql.dump" > /dev/null
 tar --list --gzip --file="$staging/media.tar.gz" > /dev/null
 (
     cd "$staging"
