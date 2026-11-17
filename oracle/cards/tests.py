@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.servers.basehttp import get_internal_wsgi_application
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
@@ -130,3 +131,6 @@ class CardsTest(TestCase):
 
     def test_password_change_render(self):
         self.assertEqual(self.client.get(reverse("password-change")).status_code, 200)
+
+    def test_wsgi_entrypoint(self):
+        self.assertTrue(callable(get_internal_wsgi_application()))
