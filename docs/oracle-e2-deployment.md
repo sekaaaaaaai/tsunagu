@@ -1,10 +1,11 @@
 # 名刺管理のOracle E2デプロイ
 
-ふたば家計簿と同じE2にDjango版を配置する手順です。既存のIP用HTTPS仮想ホストに名刺管理のパスを追加します。名刺管理は専用のOSユーザー、PostgreSQLのDBとロール、systemdサービスで動かします。
+ふたば家計簿と同じE2にDjango版を配置する手順です。Nginxでは名刺管理に `tsunagu.duckdns.org` 専用の仮想ホストを割り当てます。名刺管理は専用のOSユーザー、PostgreSQLのDBとロール、systemdサービスで動かします。
 
 | 項目 | 配置先 |
 | --- | --- |
-| 公開URL | `https://129.203.164.189/tsunagu/` |
+| 公開URL | `https://tsunagu.duckdns.org/` |
+| 旧URL | `https://129.203.164.189/tsunagu/` から公開URLへ転送 |
 | アプリ | `/srv/tsunagu/current` → `/srv/tsunagu/releases/<コミット>` |
 | 設定 | `/etc/tsunagu/production.env`（rootのみ読み取り） |
 | サービス | `tsunagu.service`、Gunicorn `127.0.0.1:8001` |
@@ -50,9 +51,8 @@ sudo sh -eu -c '
     cat
   } > /etc/tsunagu/production.env
 ' <<'ENV'
-DJANGO_ALLOWED_HOSTS=129.203.164.189
-DJANGO_CSRF_TRUSTED_ORIGINS=https://129.203.164.189
-DJANGO_SCRIPT_NAME=/tsunagu
+DJANGO_ALLOWED_HOSTS=tsunagu.duckdns.org
+DJANGO_CSRF_TRUSTED_ORIGINS=https://tsunagu.duckdns.org
 DJANGO_SECURE=true
 DJANGO_MEDIA_ROOT=/var/lib/tsunagu/media
 DB_NAME=tsunagu_live
@@ -61,6 +61,8 @@ DB_HOST=/var/run/postgresql
 DB_PORT=5433
 ENV
 ```
+
+旧URLで稼働中の環境を切り替える場合は、既存環境ファイルをrootだけが読める場所へ退避し、`sudoedit /etc/tsunagu/production.env` で上記のホストとオリジンを設定します。ルートパスで配信するため `DJANGO_SCRIPT_NAME` の行を除きます。`DJANGO_SECRET_KEY` とデータの保存先は既存値を引き継ぎます。環境ファイルの更新は証明書の発行後に行い、名刺管理サービスを再起動します。
 
 ## リリース
 
@@ -94,7 +96,7 @@ run_manage migrate --plan
 run_manage collectstatic --noinput
 ```
 
-`check --deploy` の結果を確認します。固定IPで配信する構成では、HSTSのサブドメインとpreloadに関する警告が出ます。
+`check --deploy` の結果を確認します。HSTSは名刺管理のホストに適用され、サブドメインの一括適用とpreloadを指定しないため、関連する警告が出ます。
 
 更新時は、現行のリンク先を控え、`tsunagu.service` を停止してから [バックアップ](#バックアップと復旧) を作成します。初回は空のDBにマイグレーションを適用します。
 
@@ -112,18 +114,40 @@ sudo systemctl restart tsunagu.service
 systemctl is-active tsunagu.service
 ```
 
-IP用の既存HTTPS `server` ブロック内に `include /etc/nginx/snippets/tsunagu.conf;` を1行追加します。`nginx -T` で設定元のファイルを特定してから作業します。`conf.d` のレート制限は名刺管理のログインPOSTに適用されます。
+## Duck DNSとHTTPS
+
+Duck DNSで `tsunagu` を登録し、IPv4をE2の固定IP `129.203.164.189` に設定します。公開DNSがこのIPを返してから証明書を発行します。Nginxの `listen` に指定した `10.0.0.120` はE2のプライベートIPです。E2を移設した場合は、実際のプライベートIPに合わせます。
+
+証明書が未発行のときは、まず設定ファイルの先頭にあるHTTP用 `server` ブロックだけを有効にします。Let's EncryptはHTTPの `/.well-known/acme-challenge/` から検証ファイルを取得します。
+
+```sh
+sudo install -d -m 0755 /var/www/tsunagu-acme/.well-known/acme-challenge
+awk '/^server \{/ && ++blocks == 2 {exit} {print}' "$release/deploy/nginx-tsunagu-duckdns.conf" |
+  sudo tee /etc/nginx/sites-available/tsunagu-duckdns >/dev/null
+sudo ln -s /etc/nginx/sites-available/tsunagu-duckdns /etc/nginx/sites-enabled/tsunagu-duckdns
+sudo nginx -t && sudo systemctl reload nginx
+sudo /opt/household-ip-certbot/bin/certbot certonly --webroot \
+  --webroot-path /var/www/tsunagu-acme --cert-name tsunagu-duckdns \
+  --domain tsunagu.duckdns.org --keep-until-expiring
+```
+
+証明書の発行後、HTTPとHTTPSを含む設定に差し替えます。`conf.d` のレート制限は名刺管理のドメインへのログインPOSTに適用されます。旧URLからの転送には既存のIP用HTTPS `server` ブロック内で `include /etc/nginx/snippets/tsunagu.conf;` を使います。`nginx -T` で設定元を特定し、必要な場合だけ `include` を追加します。
 
 ```sh
 sudo install -m 0644 "$release/deploy/nginx-tsunagu-rate.conf" /etc/nginx/conf.d/tsunagu-rate.conf
 sudo install -m 0644 "$release/deploy/nginx-tsunagu.conf" /etc/nginx/snippets/tsunagu.conf
+sudo install -m 0644 "$release/deploy/nginx-tsunagu-duckdns.conf" /etc/nginx/sites-available/tsunagu-duckdns
 sudo nginx -t && sudo systemctl reload nginx
+sudo /opt/household-ip-certbot/bin/certbot renew --cert-name tsunagu-duckdns --dry-run
 ```
 
-初回は名刺管理の所有者アカウントを作成し、パスワードを本人に安全な経路で渡します。公開URLで未ログイン時のリダイレクト、ログイン、テスト用データの登録・写真表示・削除を確認します。家計簿のログインページとIP経由の予備経路も確認します。
+既存の `household-ip-cert-renew.timer` がCertbotの証明書をまとめて更新します。Nginxが更新後の証明書を読み込めるよう、更新後にNginxを再読み込みする仕組みを確認します。
+
+初回は名刺管理の所有者アカウントを作成し、パスワードを本人に安全な経路で渡します。公開URLで未ログイン時のリダイレクト、ログイン、テスト用データの登録・写真表示・削除を確認します。旧URLからの転送と、家計簿のログインページも確認します。
 
 ```sh
-curl -fsS -o /dev/null https://129.203.164.189/tsunagu/accounts/login/
+curl -fsS -o /dev/null https://tsunagu.duckdns.org/accounts/login/
+curl -fsSL -o /dev/null https://129.203.164.189/tsunagu/accounts/login/
 curl -fsS -o /dev/null https://futaba-kakeibo.duckdns.org/accounts/login/
 curl -fsS -o /dev/null https://129.203.164.189/accounts/login/
 free -m
