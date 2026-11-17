@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}名刺を削除{% endblock %}
+{% block content %}
+{% url 'card-list' as list_url %}
+{% with back_url=return_url|default:list_url %}
+<section class="confirm-panel">
+  <h1>この名刺を削除しますか？</h1>
+  <p>「{{ card.name }}」の名刺と写真を削除します。この操作は取り消せません。</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <input type="hidden" name="version" value="{{ card.version }}">
+    <input type="hidden" name="next" value="{{ back_url }}">
+    <div class="dialog-actions">
+      <a class="button" href="{% url 'card-detail' card.pk %}?next={{ back_url|urlencode:'' }}">キャンセル</a>
+      <button class="button danger-fill" type="submit">削除する</button>
+    </div>
+  </form>
+</section>
+{% endwith %}
+{% endblock %}

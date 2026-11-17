@@ -1,0 +1,10 @@
+<form class="favorite-form" method="post" action="{% url 'card-favorite' card.pk %}">
+  {% csrf_token %}
+  <input type="hidden" name="version" value="{{ card.version }}">
+  <input type="hidden" name="next" value="{{ next_url }}">
+  <button class="favorite{% if card.favorite %} selected{% endif %}{% if large %} large{% endif %}" type="submit"
+          aria-label="{{ card.name }}を{% if card.favorite %}お気に入りから解除{% else %}お気に入りに追加{% endif %}"
+          aria-pressed="{{ card.favorite|yesno:'true,false' }}">
+    <span aria-hidden="true">{{ card.favorite|yesno:"★,☆" }}</span>
+  </button>
+</form>

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}{% if favorite_filter %}お気に入り{% else %}すべての名刺{% endif %}{% endblock %}
+{% block content %}
+{% url 'card-list' as list_url %}
+{% url 'card-create' as create_url %}
+<header class="page-header">
+  <h1>{% if favorite_filter %}お気に入り{% else %}すべての名刺{% endif %}</h1>
+  <a class="button primary desktop-add" href="{{ create_url }}?next={{ request.get_full_path|urlencode:"" }}">＋ 名刺を登録</a>
+</header>
+<form class="toolbar" action="{{ list_url }}" method="get">
+  {% if favorite_filter %}<input type="hidden" name="favorite" value="1">{% endif %}
+  <label class="search-field">
+    <span class="sr-only">名前・会社・メモで検索</span><span aria-hidden="true">⌕</span>
+    <input type="search" name="q" value="{{ q }}" placeholder="名前・会社・メモで検索" maxlength="120">
+  </label>
+  <label class="tag-filter">
+    <span class="sr-only">タグで絞り込み</span>
+    <select name="tag">
+      <option value="">すべてのタグ</option>
+      {% for tag in tags %}
+        <option value="{{ tag }}"{% if tag == tag_filter %} selected{% endif %}>{{ tag }}</option>
+      {% endfor %}
+      {% if tag_filter and tag_filter not in tags %}<option value="{{ tag_filter }}" selected>{{ tag_filter }}</option>{% endif %}
+    </select>
+  </label>
+  <label class="sort-filter">
+    <span class="sr-only">並べ替え</span>
+    <select name="sort">
+      <option value="newest"{% if sort == "newest" %} selected{% endif %}>登録が新しい順</option>
+      <option value="name"{% if sort == "name" %} selected{% endif %}>氏名順</option>
+      <option value="company"{% if sort == "company" %} selected{% endif %}>会社名順</option>
+      <option value="metOn"{% if sort == "metOn" %} selected{% endif %}>交換日が新しい順</option>
+    </select>
+  </label>
+  <button class="button filter-submit" type="submit">検索</button>
+</form>
+<div class="list-caption">
+  <span>{{ page.paginator.count }}件</span>
+  <a class="text-button" href="{% url 'card-export' %}">CSV出力</a>
+</div>
+{% if cards %}
+  <div class="card-list" aria-label="登録された名刺">
+    <div class="list-head" aria-hidden="true"><span>名前 / 役職</span><span>会社</span><span>タグ</span><span>お気に入り</span></div>
+    {% for card in cards %}
+      <article class="card-row" id="card-{{ card.pk }}">
+        <a class="person" href="{% url 'card-detail' card.pk %}?next={{ request.get_full_path|urlencode:"" }}%23card-{{ card.pk }}">
+          <span class="avatar" aria-hidden="true">{{ card.name|first }}</span>
+          <span>
+            <span class="person-name">{{ card.name }}</span>
+            {% if card.role %}<span class="muted small">{{ card.role }}</span>{% endif %}
+          </span>
+        </a>
+        <div class="company">
+          <span>{{ card.company|default:"会社未登録" }}</span>
+          {% if card.department %}<span class="muted small">{{ card.department }}</span>{% endif %}
+        </div>
+        {% if card.tag %}<span class="tag">{{ card.tag }}</span>{% else %}<span class="tag untagged">未設定</span>{% endif %}
+        {% include "cards/favorite_button.html" with next_url=request.get_full_path %}
+      </article>
+    {% endfor %}
+  </div>
+  {% if page.has_other_pages %}
+    <nav class="pagination" aria-label="ページ">
+      {% if page.has_previous %}<a class="button" href="{% querystring page=page.previous_page_number %}">前のページ</a>{% endif %}
+      <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a class="button" href="{% querystring page=page.next_page_number %}">次のページ</a>{% endif %}
+    </nav>
+  {% endif %}
+{% else %}
+  <section class="empty-state">
+    <div class="empty-mark" aria-hidden="true">▧</div>
+    {% if q or tag_filter or favorite_filter %}
+      <h2>条件に合う名刺がありません</h2>
+      <a class="button" href="{{ list_url }}">すべての名刺を表示</a>
+    {% else %}
+      <h2>登録された名刺はありません</h2>
+      <a class="button primary" href="{{ create_url }}">＋ 最初の名刺を登録</a>
+    {% endif %}
+  </section>
+{% endif %}
+<div class="mobile-create"><a class="button primary" href="{{ create_url }}?next={{ request.get_full_path|urlencode:"" }}">＋ 名刺を登録</a></div>
+{% endblock %}

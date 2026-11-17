@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}{% if card %}名刺を編集{% else %}新しい名刺を登録{% endif %}{% endblock %}
+{% block content %}
+{% url 'card-list' as list_url %}
+{% with back_url=return_url|default:list_url %}
+<a class="back" href="{{ back_url }}" data-save-draft>← 一覧へ戻る</a>
+<header class="page-header">
+  <div>
+    <h1>{% if card %}名刺を編集{% else %}新しい名刺を登録{% endif %}</h1>
+    <p class="muted intro">氏名だけで登録できます。</p>
+  </div>
+</header>
+<form method="post" enctype="multipart/form-data" autocomplete="off" id="card-form"
+      data-bound="{{ form.is_bound|yesno:'true,false' }}"
+      data-draft-url="{% url 'card-draft' %}{% if card %}?card={{ card.pk }}{% endif %}">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ back_url }}">
+  {% for hidden in form.hidden_fields %}{{ hidden }}{{ hidden.errors }}{% endfor %}
+  <input type="hidden" name="draft_version" id="draft-version" value="{{ request.POST.draft_version }}">
+  {% if form.non_field_errors %}<div class="error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="draft-save-status" role="status" data-draft-status hidden></div>
+  <section class="draft-offer duplicate-warning" data-draft-offer hidden>
+    <h2>保存途中の下書きがあります</h2>
+    <p data-draft-summary></p>
+    <p>写真は再選択してください。</p>
+    <div class="draft-choice-actions">
+      <button type="button" class="button primary" data-draft-restore>下書きを再開</button>
+      <button type="button" class="button" data-draft-discard>下書きを破棄</button>
+    </div>
+  </section>
+  {% if duplicates %}
+    <input type="hidden" name="confirm_duplicate" value="1">
+    <div class="duplicate-warning" role="status">
+      <strong>登録済みの名刺かもしれません</strong>
+      <p>{% for match in duplicates %}{{ match.name }}{% if match.company %} / {{ match.company }}{% endif %}{% if not forloop.last %}、{% endif %}{% endfor %}</p>
+      <p>別の名刺なら、そのまま登録できます。</p>
+      {% if duplicates_with_photo %}<p>添付した写真は、保存する前に選び直してください。</p>{% endif %}
+    </div>
+  {% endif %}
+  <div class="form-quick-layout">
+    <div class="quick-fields">
+      {% include "cards/field.html" with field=form.name %}
+      {% include "cards/field.html" with field=form.company %}
+    </div>
+    <div>
+      <section class="upload">
+        <div class="upload-icon" aria-hidden="true">▧</div>
+        <h2>名刺の写真</h2>
+        <label class="button file-button">
+          写真を選ぶ
+          <input id="{{ form.image.id_for_label }}" name="{{ form.image.html_name }}" type="file" accept="image/jpeg,image/png,image/webp">
+        </label>
+        {{ form.image.errors }}
+        <p class="muted small" role="status" data-photo-status hidden></p>
+        <img class="upload-preview" alt="選択した名刺のプレビュー" data-photo-preview hidden>
+        <button class="text-button" type="button" data-photo-clear hidden>選択を取り消す</button>
+        {% if card.image %}
+          <img class="upload-preview" src="{% url 'card-photo' card.pk %}?v={{ card.version }}" alt="保存済みの名刺" data-photo-existing>
+          <label class="checkbox-label">{{ form.remove_image }} {{ form.remove_image.label }}</label>
+          {{ form.remove_image.errors }}
+        {% endif %}
+      </section>
+      <p class="muted small upload-hint">JPEG・PNG・WebPに対応。写真は下書きに含まれません。</p>
+    </div>
+  </div>
+  <details class="form-details"{% if form.errors %} open{% endif %}>
+    <summary>詳細を追加 <span class="muted small">部署・連絡先・交換日・タグ・メモ</span></summary>
+    <div class="fields">
+      {% for field in form.visible_fields %}
+        {% if field.name != "name" and field.name != "company" and field.name != "image" and field.name != "remove_image" %}
+          {% include "cards/field.html" with field=field %}
+        {% endif %}
+      {% endfor %}
+    </div>
+  </details>
+  <div class="form-actions">
+    <button class="button primary" type="submit" name="save_action" value="save">{% if card %}変更を保存{% else %}名刺を登録{% endif %}</button>
+    <button class="button" type="submit" name="save_action" value="next">保存して次を登録</button>
+    <a class="text-button" href="{{ back_url }}" data-save-draft>一覧へ戻る</a>
+  </div>
+</form>
+{% endwith %}
+{% endblock %}

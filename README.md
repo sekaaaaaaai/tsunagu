@@ -6,6 +6,30 @@
 
 React / TypeScript / Vite、Hono / Cloudflare Workers、D1、R2で構成する個人向けアプリです。SitesのChatGPT認証で本人の名刺だけを保存・取得します。
 
+## Django・Oracle E2版
+
+Django版は `oracle/` にあります。MacではSQLite、本番ではPostgreSQLを使い、家計簿と同じOracle E2に専用サービスとして配置します。
+
+```sh
+cd oracle
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+export DJANGO_DEBUG=true
+python manage.py test
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
+```
+
+`http://127.0.0.1:8000/` で、ローカルに作成したアカウントでログインします。本番とは独立したDBと非公開の画像保存領域を使います。[Oracle E2デプロイ手順](docs/oracle-e2-deployment.md)
+
+---
+
+## 既存のSites版
+
+以下はReact・Cloudflare Workersを使うSites版の説明です。
+
 ## アプリ
 
 https://tsunagu-mobile-preview.amusedharp20.chatgpt.site

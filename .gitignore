@@ -15,3 +15,12 @@ backups/
 .sites-runtime/
 .npm-cache/
 outputs/
+
+# Django development
+.venv/
+__pycache__/
+*.py[cod]
+*.sqlite3
+private-media/
+staticfiles/
+.deployment/

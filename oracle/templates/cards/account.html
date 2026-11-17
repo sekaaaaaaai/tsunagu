@@ -1,0 +1,7 @@
+<div class="account-controls">
+  <a class="text-button" href="{% url 'password-change' %}">パスワード変更</a>
+  <form class="logout" method="post" action="{% url 'logout' %}">
+    {% csrf_token %}
+    <button class="text-button" type="submit">ログアウト</button>
+  </form>
+</div>

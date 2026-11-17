@@ -1,0 +1,16 @@
+<div class="field{% if field.name == 'email' or field.name == 'tag' or field.name == 'note' %} wide{% endif %}">
+  <label for="{{ field.id_for_label }}">
+    {{ field.label }}{% if field.field.required %}<small class="required">必須</small>{% endif %}
+  </label>
+  {% if field.name == "note" %}<button type="button" class="text-button note-template" data-note-template hidden>＋ メモのひな形を入れる</button>{% endif %}
+  {% if field.name == "tag" and tags %}
+    <input id="{{ field.id_for_label }}" name="{{ field.html_name }}" value="{{ field.value|default_if_none:'' }}" maxlength="40" list="tag-options">
+    <datalist id="tag-options">
+      {% for tag in tags %}<option value="{{ tag }}">{% endfor %}
+    </datalist>
+  {% else %}
+    {{ field }}
+  {% endif %}
+  {{ field.errors }}
+  {% if field.name == "note" %}<span class="muted small character-count" data-note-count hidden></span>{% endif %}
+</div>

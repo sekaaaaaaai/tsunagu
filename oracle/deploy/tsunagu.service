@@ -1,0 +1,23 @@
+[Unit]
+Description=tsunagu business card manager
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=tsunagu
+Group=tsunagu
+WorkingDirectory=/srv/tsunagu/current
+EnvironmentFile=/etc/tsunagu/production.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/tsunagu/current/.venv/bin/gunicorn --bind 127.0.0.1:8001 --workers 1 --threads 2 --timeout 30 config.wsgi:application
+Restart=on-failure
+RestartSec=3s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/tsunagu/media
+
+[Install]
+WantedBy=multi-user.target

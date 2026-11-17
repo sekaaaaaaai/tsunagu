@@ -1,0 +1,325 @@
+"use strict";
+
+const appearance = document.querySelector("#appearance");
+if (appearance && window.tsunaguAppearance) {
+  appearance.value = window.tsunaguAppearance.getPreference();
+  appearance.closest(".appearance-bar").hidden = false;
+  appearance.addEventListener("change", () => window.tsunaguAppearance.setPreference(appearance.value));
+  window.addEventListener("tsunagu:appearance", (event) => {
+    appearance.value = event.detail.preference;
+  });
+}
+
+document.querySelectorAll("[data-card-photo]").forEach((image) => {
+  const showError = () => {
+    image.hidden = true;
+    image.nextElementSibling.hidden = false;
+  };
+  image.addEventListener("error", showError);
+  if (image.complete && !image.naturalWidth) showError();
+});
+
+const cardForm = document.querySelector("#card-form");
+if (cardForm) {
+  const note = cardForm.elements.namedItem("note");
+  const noteTemplate = cardForm.querySelector("[data-note-template]");
+  const noteCount = cardForm.querySelector("[data-note-count]");
+  function updateNote() {
+    noteTemplate.hidden = Boolean(note.value);
+    noteCount.hidden = false;
+    noteCount.textContent = new Intl.NumberFormat("ja").format(note.value.length) + " / 2,000";
+  }
+  note.addEventListener("input", updateNote);
+  noteTemplate.addEventListener("click", () => {
+    if (note.value) return;
+    note.value = "出会った場所：\n話したこと：\n次に連絡すること：";
+    note.dispatchEvent(new Event("input", { bubbles: true }));
+    note.focus();
+  });
+  updateNote();
+  cardForm.addEventListener("invalid", (event) => {
+    const details = event.target.closest("details");
+    if (details) details.open = true;
+  }, true);
+  attachPhotoPicker(cardForm);
+  attachDraft(cardForm, updateNote);
+}
+
+function attachPhotoPicker(form) {
+  const input = form.elements.namedItem("image");
+  const preview = form.querySelector("[data-photo-preview]");
+  const existing = form.querySelector("[data-photo-existing]");
+  const clear = form.querySelector("[data-photo-clear]");
+  const status = form.querySelector("[data-photo-status]");
+  const buttons = [...form.querySelectorAll("button[type=submit]")];
+  let generation = 0;
+  let url;
+  function clearPreview() {
+    if (url) URL.revokeObjectURL(url);
+    url = null;
+    preview.hidden = true;
+    preview.removeAttribute("src");
+    clear.hidden = true;
+    if (existing) existing.hidden = false;
+  }
+  function showStatus(text) {
+    status.textContent = text;
+    status.hidden = !text;
+  }
+  clear.addEventListener("click", () => {
+    input.value = "";
+    clearPreview();
+    showStatus("");
+    input.focus();
+  });
+  input.addEventListener("change", async () => {
+    const current = ++generation;
+    clearPreview();
+    showStatus("");
+    buttons.forEach((button) => { button.disabled = false; });
+    const source = input.files[0];
+    if (!source) return;
+    const maxSize = 3 * 1024 * 1024;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(source.type) || source.size > 20 * 1024 * 1024) {
+      showStatus("JPEG・PNG・WebPの20MB以下の写真を選んでください。");
+      input.value = "";
+      return;
+    }
+
+    buttons.forEach((button) => { button.disabled = true; });
+    showStatus("写真を準備しています…");
+    try {
+      const photo = await resizedPhoto(source, maxSize);
+      if (current !== generation) return;
+      if (photo !== source && typeof DataTransfer === "function") {
+        const files = new DataTransfer();
+        files.items.add(photo);
+        input.files = files.files;
+      }
+      if (input.files[0].size > maxSize) {
+        input.value = "";
+        showStatus("写真を3MB以下に縮小してから選んでください。");
+        return;
+      }
+      url = URL.createObjectURL(input.files[0]);
+      preview.src = url;
+      preview.hidden = false;
+      clear.hidden = false;
+      if (existing) existing.hidden = true;
+      showStatus("");
+    } catch {
+      if (current !== generation) return;
+      input.value = "";
+      showStatus("写真を読み込めませんでした。別の画像を選んでください。");
+    } finally {
+      if (current === generation) buttons.forEach((button) => { button.disabled = false; });
+    }
+  });
+}
+
+async function resizedPhoto(source, maxSize) {
+  const sourceUrl = URL.createObjectURL(source);
+  try {
+    const image = new Image();
+    image.src = sourceUrl;
+    await image.decode();
+    const largest = Math.max(image.naturalWidth, image.naturalHeight);
+
+    const scale = Math.min(1, 1600 / largest);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext("2d", { alpha: false });
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.86));
+    if (!blob || (source.size <= maxSize && blob.size > maxSize)) return source;
+    return new File([blob], "card.jpg", { type: "image/jpeg" });
+  } finally {
+    URL.revokeObjectURL(sourceUrl);
+  }
+}
+
+function attachDraft(form, updateNote) {
+  const keys = ["name", "company", "department", "role", "email", "phone", "met_on", "tag", "note"];
+  const snapshot = () => Object.fromEntries(keys.map((key) => [key, form.elements.namedItem(key).value]));
+  const initial = snapshot();
+  const url = form.dataset.draftUrl;
+  const versionInput = form.elements.namedItem("draft_version");
+  const status = form.querySelector("[data-draft-status]");
+  const offer = form.querySelector("[data-draft-offer]");
+  const summary = form.querySelector("[data-draft-summary]");
+  const restore = form.querySelector("[data-draft-restore]");
+  const discard = form.querySelector("[data-draft-discard]");
+  let saved = initial;
+  let version = 0;
+  let candidate = null;
+  let ready = false;
+  let submitting = false;
+  let timer;
+  let writing;
+
+  function showStatus(message, error = false) {
+    status.textContent = message;
+    status.hidden = false;
+    status.classList.toggle("draft-save-error", error);
+  }
+
+  function setVersion(value) {
+    version = value;
+    versionInput.value = value || "";
+  }
+
+  function propose(draft, conflict = false) {
+    candidate = draft;
+    ready = false;
+    clearTimeout(timer);
+    setVersion(0);
+    offer.hidden = !draft;
+    if (conflict) {
+      showStatus(draft ? "別の画面で下書きが更新されました。" : "別の画面で更新されています。入力内容を控えて、画面を開き直してください。", true);
+    }
+    if (!draft) return;
+    summary.textContent = [draft.fields.name || "氏名未入力", draft.fields.company].filter(Boolean).join(" / ");
+  }
+
+  async function request(method, body, keepalive = false) {
+    const response = await fetch(url, {
+      method,
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": form.elements.namedItem("csrfmiddlewaretoken").value,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      keepalive,
+    });
+    if (!response.ok && response.status !== 409) throw new Error("Draft request failed");
+    return { ...await response.json(), conflict: response.status === 409 };
+  }
+
+  function changed(fields) {
+    return keys.some((key) => fields[key] !== (saved[key] || ""));
+  }
+
+  function queue() {
+    clearTimeout(timer);
+    if (ready && changed(snapshot())) {
+      timer = setTimeout(() => { void flush(); }, 500);
+    }
+  }
+
+  async function flush(keepalive = false) {
+    clearTimeout(timer);
+    if (writing) {
+      await writing;
+    }
+    const fields = snapshot();
+    if (!ready || !changed(fields)) return;
+    showStatus("下書きを保存しています…");
+    writing = (async () => {
+      try {
+        const result = await request("PATCH", { version, fields }, keepalive);
+        if (result.conflict) {
+          propose(result.draft, true);
+          return;
+        }
+        setVersion(result.draft.version);
+        saved = fields;
+        showStatus("文字の下書きを保存しました。");
+      } catch {
+        showStatus("下書きを保存できませんでした。", true);
+      } finally {
+        writing = null;
+      }
+    })();
+    await writing;
+  }
+
+  restore.addEventListener("click", () => {
+    if (!candidate || discard.disabled) return;
+    for (const key of keys) {
+      form.elements.namedItem(key).value = candidate.fields[key] || "";
+    }
+    saved = snapshot();
+    setVersion(candidate.version);
+    candidate = null;
+    offer.hidden = true;
+    ready = true;
+    form.querySelector("details").open = keys.slice(2).some((key) => saved[key]);
+    updateNote();
+    showStatus("下書きを再開しました。");
+  });
+  discard.addEventListener("click", async () => {
+    if (!candidate || !window.confirm("保存済みの下書きを破棄しますか？")) return;
+    discard.disabled = true;
+    try {
+      const result = await request("DELETE", { version: candidate.version });
+      if (result.conflict) {
+        propose(result.draft, true);
+        if (!result.draft) {
+          offer.hidden = true;
+          ready = true;
+          queue();
+        }
+        return;
+      }
+      candidate = null;
+      setVersion(0);
+      offer.hidden = true;
+      ready = true;
+      showStatus("下書きを破棄しました。");
+      queue();
+    } catch {
+      showStatus("下書きを破棄できませんでした。", true);
+    } finally {
+      discard.disabled = false;
+    }
+  });
+  form.addEventListener("input", (event) => {
+    if (keys.includes(event.target.name)) queue();
+  });
+  document.querySelectorAll("[data-save-draft]").forEach((link) => {
+    link.addEventListener("click", async (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (!ready || (!writing && !changed(snapshot()))) return;
+      event.preventDefault();
+      await flush();
+      if (status.classList.contains("draft-save-error")) {
+        if (!window.confirm("下書きを保存できませんでした。一覧へ戻りますか？")) return;
+      }
+      window.location.assign(link.href);
+    });
+  });
+  form.addEventListener("submit", (event) => {
+    if (submitting) return;
+    if (!writing) {
+      submitting = true;
+      clearTimeout(timer);
+      return;
+    }
+    event.preventDefault();
+    clearTimeout(timer);
+    const button = event.submitter;
+    writing.then(() => {
+      if (submitting) return;
+      form.requestSubmit(button || undefined);
+    });
+  });
+  window.addEventListener("pagehide", () => {
+    if (!submitting && ready && !writing) void flush(true);
+  });
+
+  request("GET").then(({ draft }) => {
+    if (draft && (form.dataset.bound !== "true" || String(draft.version) !== versionInput.value)) {
+      propose(draft);
+      return;
+    }
+    setVersion(draft ? draft.version : 0);
+    ready = true;
+    showStatus("入力した文字を自動で下書きに保存します。");
+    queue();
+  }).catch(() => showStatus("下書きを読み込めませんでした。", true));
+}
