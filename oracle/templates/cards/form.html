@@ -54,6 +54,13 @@
         <p class="muted small" role="status" data-photo-status hidden></p>
         <img class="upload-preview" alt="選択した名刺のプレビュー" data-photo-preview hidden>
         <button class="text-button" type="button" data-photo-clear hidden>選択を取り消す</button>
+        {% if can_analyze %}
+          <div class="photo-analysis" data-photo-analysis="{% url 'card-analyze' %}" hidden>
+            <button class="button" type="button" data-photo-read aria-describedby="photo-analysis-hint">写真から読み取る</button>
+            <p class="muted small" id="photo-analysis-hint">読み取り時に写真をOpenAIへ送信し、空欄に候補を入力します。</p>
+            <p class="photo-analysis-status small" role="status" data-photo-analysis-status></p>
+          </div>
+        {% endif %}
         {% if card.image %}
           <img class="upload-preview" src="{% url 'card-photo' card.pk %}?v={{ card.version }}" alt="保存済みの名刺" data-photo-existing>
           <label class="checkbox-label">{{ form.remove_image }} {{ form.remove_image.label }}</label>

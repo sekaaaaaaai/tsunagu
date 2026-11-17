@@ -52,6 +52,7 @@ function attachPhotoPicker(form) {
   const clear = form.querySelector("[data-photo-clear]");
   const status = form.querySelector("[data-photo-status]");
   const buttons = [...form.querySelectorAll("button[type=submit]")];
+  const setAnalysisPhoto = attachPhotoAnalysis(form);
   let generation = 0;
   let url;
   function clearPreview() {
@@ -61,12 +62,14 @@ function attachPhotoPicker(form) {
     preview.removeAttribute("src");
     clear.hidden = true;
     if (existing) existing.hidden = false;
+    setAnalysisPhoto?.(null);
   }
   function showStatus(text) {
     status.textContent = text;
     status.hidden = !text;
   }
   clear.addEventListener("click", () => {
+    generation++;
     input.value = "";
     clearPreview();
     showStatus("");
@@ -96,16 +99,18 @@ function attachPhotoPicker(form) {
         files.items.add(photo);
         input.files = files.files;
       }
-      if (input.files[0].size > maxSize) {
+      const selected = input.files[0];
+      if (selected.size > maxSize) {
         input.value = "";
         showStatus("写真を3MB以下に縮小してから選んでください。");
         return;
       }
-      url = URL.createObjectURL(input.files[0]);
+      url = URL.createObjectURL(selected);
       preview.src = url;
       preview.hidden = false;
       clear.hidden = false;
       if (existing) existing.hidden = true;
+      setAnalysisPhoto?.(selected);
       showStatus("");
     } catch {
       if (current !== generation) return;
@@ -115,6 +120,109 @@ function attachPhotoPicker(form) {
       if (current === generation) buttons.forEach((button) => { button.disabled = false; });
     }
   });
+}
+
+function attachPhotoAnalysis(form) {
+  const controls = form.querySelector("[data-photo-analysis]");
+  if (!controls) return;
+
+  const button = controls.querySelector("[data-photo-read]");
+  const status = controls.querySelector("[data-photo-analysis-status]");
+  const offer = form.querySelector("[data-draft-offer]");
+  const fields = ["name", "company", "department", "role", "email", "phone"]
+    .map((name) => form.elements.namedItem(name));
+  const edited = new Set();
+  const failure = "写真を読み取れませんでした。もう一度試すか、手入力してください。";
+  const handleDraft = "下書きを再開するか、破棄してから読み取ってください。";
+  let photo;
+  let active;
+
+  function showStatus(message, error = false) {
+    status.textContent = message;
+    status.classList.toggle("photo-analysis-error", error);
+  }
+
+  function cancel() {
+    active?.abort();
+    active = null;
+    button.disabled = false;
+    showStatus("");
+  }
+
+  form.addEventListener("input", (event) => {
+    if (active) edited.add(event.target);
+  });
+  form.addEventListener("submit", cancel);
+  window.addEventListener("pagehide", cancel);
+  form.querySelector("[data-draft-restore]").addEventListener("click", cancel);
+  form.querySelector("[data-draft-discard]").addEventListener("click", cancel);
+
+  button.addEventListener("click", async () => {
+    if (!photo || active) return;
+    if (!offer.hidden) {
+      showStatus(handleDraft, true);
+      return;
+    }
+
+    const emptyFields = fields.filter((field) => !field.value.trim());
+    if (!emptyFields.length) {
+      showStatus("すでにすべての読み取り対象項目が入力されています。");
+      return;
+    }
+
+    edited.clear();
+    const request = new AbortController();
+    active = request;
+    button.disabled = true;
+    showStatus("写真を読み取っています…");
+    const body = new FormData();
+    body.set("image", photo);
+    try {
+      const response = await fetch(controls.dataset.photoAnalysis, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "X-CSRFToken": form.elements.namedItem("csrfmiddlewaretoken").value },
+        body,
+        signal: request.signal,
+      });
+      const data = await response.json().catch(() => null);
+      if (active !== request) return;
+      if (!response.ok || !data?.fields) {
+        showStatus(data?.error || failure, true);
+        return;
+      }
+      if (!offer.hidden) {
+        showStatus(handleDraft, true);
+        return;
+      }
+
+      let filled = false;
+      for (const field of emptyFields) {
+        const value = data.fields[field.name];
+        if (edited.has(field) || field.value.trim() || typeof value !== "string" || !value.trim()) continue;
+        field.value = value;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        const details = field.closest("details");
+        if (details) details.open = true;
+        filled = true;
+      }
+      showStatus(filled ? "空欄に候補を入力しました。内容を確認してから保存してください。"
+        : "入力できる候補がありませんでした。写真を選び直すか、手入力してください。");
+    } catch {
+      if (active === request) showStatus(failure, true);
+    } finally {
+      if (active === request) {
+        active = null;
+        button.disabled = false;
+      }
+    }
+  });
+
+  return (file) => {
+    cancel();
+    photo = file;
+    controls.hidden = !file;
+  };
 }
 
 async function resizedPhoto(source, maxSize) {

@@ -111,6 +111,9 @@ input, textarea, select { caret-color: var(--green); }
 .sort-filter select { min-height: 47px; }
 .form-quick-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 30px; align-items: start; }
 .quick-fields { display: grid; gap: 20px; }
+.photo-analysis { display: grid; justify-items: center; gap: 7px; }
+.photo-analysis-status { color: var(--green); }
+.photo-analysis-status.photo-analysis-error { color: var(--error-text); }
 .form-details { margin-top: 25px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0 0 18px; }
 .form-details summary { padding: 18px 0 0; color: var(--green); cursor: pointer; font-weight: 500; }
 .form-details summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }

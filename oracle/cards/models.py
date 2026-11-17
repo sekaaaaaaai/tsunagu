@@ -7,6 +7,7 @@ from django.db import models
 
 MAX_CARDS = 3_000
 MAX_IMAGE_SIZE = 3 * 1024 * 1024
+MAX_IMAGE_PIXELS = 16_000_000
 FIELDS = {
     "name": 80,
     "company": 120,

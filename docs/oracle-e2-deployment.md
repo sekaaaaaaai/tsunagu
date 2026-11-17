@@ -64,6 +64,18 @@ ENV
 
 旧URLで稼働中の環境を切り替える場合は、既存環境ファイルをrootだけが読める場所へ退避し、`sudoedit /etc/tsunagu/production.env` で上記のホストとオリジンを設定します。ルートパスで配信するため `DJANGO_SCRIPT_NAME` の行を除きます。`DJANGO_SECRET_KEY` とデータの保存先は既存値を引き継ぎます。環境ファイルの更新は証明書の発行後に行い、名刺管理サービスを再起動します。
 
+### 写真の読み取りを有効にする
+
+OpenAI APIの認証情報は、systemdの `LoadCredential` 経由で名刺管理サービスに渡します。`sudo systemctl edit tsunagu.service` で、`/path/to/openai-key` を利用するキーファイルの絶対パスに置き換えます。
+
+```ini
+[Service]
+LoadCredential=openai_card_api_key:/path/to/openai-key
+Environment=OPENAI_CARD_API_KEY_FILE=%d/openai_card_api_key
+```
+
+`sudo systemctl restart tsunagu.service` で反映します。登録画面で架空の名刺写真を読み取り、項目が候補として入ることを確認します。APIキーの値はユニットや環境ファイルへ記載せず、写真は読み取りボタンを押したときだけOpenAIに送信されます。
+
 ## リリース
 
 MacでDjangoのテストを実行し、配信するコミットを決めます。Gitで追跡されている `oracle/` の内容を転送します。`e2_ssh_config` には、Mac上で家計簿のSSH接続に使っている設定ファイルを指定します。

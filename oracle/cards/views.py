@@ -8,9 +8,11 @@ import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import F, Q
@@ -23,6 +25,7 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 
 from .forms import CardForm, VersionForm
 from .models import FIELDS, MAX_CARDS, Card, Draft, normalize
+from .openai_card import CardAnalysisUnavailable, read_card_with_openai
 
 logger = logging.getLogger(__name__)
 CONFLICT = "別の画面で更新されています。最新の内容を確認してください。"
@@ -127,6 +130,7 @@ def card_form(request, pk=None):
         "card": card,
         "form": form,
         "return_url": return_url(request),
+        "can_analyze": bool(settings.OPENAI_CARD_API_KEY_FILE),
     }
     if request.method != "POST" or not form.is_valid():
         return render(request, "cards/form.html", context)
@@ -202,6 +206,24 @@ def card_form(request, pk=None):
         return redirect(reverse("card-create", query={"next": context["return_url"]}))
     destination = reverse("card-detail", kwargs={"pk": saved.pk}, query={"next": context["return_url"]})
     return redirect(destination)
+
+
+@require_POST
+def card_analyze(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "ログインしてください。"}, status=401)
+    if not settings.OPENAI_CARD_API_KEY_FILE:
+        return JsonResponse({"error": "写真の読み取りは現在利用できません。"}, status=503)
+    images = request.FILES.getlist("image")
+    if len(images) != 1:
+        return JsonResponse({"error": "名刺の写真を1枚選んでください。"}, status=400)
+    try:
+        fields = read_card_with_openai(images[0])
+    except ValidationError as exc:
+        return JsonResponse({"error": exc.messages[0]}, status=400)
+    except CardAnalysisUnavailable as exc:
+        return JsonResponse({"error": str(exc)}, status=503)
+    return JsonResponse({"fields": fields})
 
 
 @login_required

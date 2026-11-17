@@ -3,7 +3,7 @@ from pathlib import Path
 from django import forms
 from PIL import Image, UnidentifiedImageError
 
-from .models import FIELDS, MAX_IMAGE_SIZE, Card
+from .models import FIELDS, MAX_IMAGE_PIXELS, MAX_IMAGE_SIZE, Card
 
 IMAGE_EXTENSIONS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
 
@@ -33,7 +33,7 @@ class CardForm(forms.ModelForm):
         try:
             with Image.open(upload) as picture:
                 suffix = IMAGE_EXTENSIONS.get(picture.format)
-                if not suffix or picture.width * picture.height > 16_000_000:
+                if not suffix or picture.width * picture.height > MAX_IMAGE_PIXELS:
                     raise ValueError
                 picture.load()
         except (OSError, UnidentifiedImageError, ValueError, Image.DecompressionBombError):
