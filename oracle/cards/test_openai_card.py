@@ -24,6 +24,12 @@ def photo():
     return SimpleUploadedFile("sample.jpg", stream.getvalue(), "image/jpeg")
 
 
+@override_settings(
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+)
 class CardAnalysisTests(TestCase):
     def setUp(self):
         files = TemporaryDirectory()
@@ -94,4 +100,6 @@ class CardAnalysisTests(TestCase):
     @override_settings(OPENAI_CARD_API_KEY_FILE="")
     def test_feature_without_a_credential_leaves_manual_registration_available(self):
         self.assertEqual(self.client.post(self.url, {"image": photo()}).status_code, 503)
-        self.assertEqual(self.client.get(reverse("card-create")).status_code, 200)
+        response = self.client.get(reverse("card-create"))
+        self.assertContains(response, "card-photo.js")
+        self.assertNotContains(response, "data-card-camera")

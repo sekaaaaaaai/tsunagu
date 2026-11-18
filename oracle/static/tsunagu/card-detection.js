@@ -94,8 +94,8 @@
     const corners = [
       intersect(left, top, centerX, centerY),
       intersect(right, top, centerX, centerY),
-      intersect(left, bottom, centerX, centerY),
       intersect(right, bottom, centerX, centerY),
+      intersect(left, bottom, centerX, centerY),
     ];
     const x = Math.min(...corners.map((corner) => corner.x));
     const y = Math.min(...corners.map((corner) => corner.y));
@@ -103,22 +103,51 @@
     const endY = Math.max(...corners.map((corner) => corner.y));
     if (x < guide.x - guide.width * 0.05 || endX > guide.x + guide.width * 1.05 ||
       y < guide.y - guide.height * 0.07 || endY > guide.y + guide.height * 1.07) return null;
-    return { x, y, width: endX - x, height: endY - y };
+    return { x, y, width: endX - x, height: endY - y, corners };
   }
 
-  // Bounds and the returned rectangle use the pixels of the same sampled frame.
-  function detectCard({ data, width, height }, guide) {
-    const { x, y, width: guideWidth, height: guideHeight } = guide;
-    if (guideWidth < 48 || guideHeight < 30 || x < 3 || y < 3 ||
-      x + guideWidth > width - 3 || y + guideHeight > height - 3) return null;
+  function luminance({ data, width, height }) {
     const pixels = new Uint8Array(width * height);
     for (let i = 0; i < pixels.length; i++) {
       const offset = i * 4;
       pixels[i] = (77 * data[offset] + 150 * data[offset + 1] + 29 * data[offset + 2]) >> 8;
     }
-    const luma = { pixels, width };
+    return { pixels, width, height };
+  }
+
+  function hasOutline({ pixels, width, height }, corners, polarity) {
+    const margin = 4;
+    if (corners.some(({ x, y }) => x < margin || y < margin ||
+      x >= width - margin || y >= height - margin)) return false;
+
+    return corners.every((from, index) => {
+      const to = corners[(index + 1) % corners.length];
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const length = Math.hypot(dx, dy);
+      const normalX = -3 * dy / length;
+      const normalY = 3 * dx / length;
+      let supported = 0;
+      for (let step = 1; step < 16; step++) {
+        const x = from.x + dx * step / 16;
+        const y = from.y + dy * step / 16;
+        const inside = pixels[Math.round(y + normalY) * width + Math.round(x + normalX)];
+        const outside = pixels[Math.round(y - normalY) * width + Math.round(x - normalX)];
+        if ((inside - outside) * polarity >= 13) supported++;
+      }
+      return supported >= 12;
+    });
+  }
+
+  function detectInGuide(luma, guide, requireOutline = false) {
+    const { width, height } = luma;
+    const { x, y, width: guideWidth, height: guideHeight } = guide;
+    if (guideWidth < 48 || guideHeight < 30 || x < 3 || y < 3 ||
+      x + guideWidth > width - 3 || y + guideHeight > height - 3) return null;
     const left = findEdges(luma, width, guideHeight, y, guideWidth, x, -1, true);
+    if (!left.positive && !left.negative) return null;
     const right = findEdges(luma, width, guideHeight, y, guideWidth, x + guideWidth, 1, true);
+    if (!(left.positive && right.negative) && !(left.negative && right.positive)) return null;
     const top = findEdges(luma, height, guideWidth, x, guideHeight, y, -1, false);
     const bottom = findEdges(luma, height, guideWidth, x, guideHeight, y + guideHeight, 1, false);
     const alternatives = [
@@ -127,12 +156,52 @@
     ];
     const centerX = x + guideWidth / 2;
     const centerY = y + guideHeight / 2;
-    for (const edges of alternatives) {
+    for (const [index, edges] of alternatives.entries()) {
       const card = rectangle(edges, centerX, centerY, guide);
-      if (card && hasPrintedDetail(luma, card)) return card;
+      if (card && (!requireOutline || hasOutline(luma, card.corners, index === 0 ? 1 : -1)) &&
+        hasPrintedDetail(luma, card)) return card;
     }
     return null;
   }
 
-  window.tsunaguCardDetection = { detectCard };
+  // The bounds and four corners are in sample pixels, clockwise from the top left.
+  function detectCard(image, guide) {
+    return detectInGuide(luminance(image), guide);
+  }
+
+  function similarBounds(previous, current) {
+    return Math.abs(previous.x - current.x) < previous.width * 0.08 &&
+      Math.abs(previous.y - current.y) < previous.height * 0.08 &&
+      Math.abs(previous.width - current.width) < previous.width * 0.12 &&
+      Math.abs(previous.height - current.height) < previous.height * 0.12;
+  }
+
+  // Search a small set of frames around the centre. When distinct objects fit, keep the whole photo.
+  function detectPhoto(image) {
+    const luma = luminance(image);
+    let best = null;
+    for (const ratio of [1.65, 1 / 1.65]) {
+      const maxWidth = Math.min(image.width, image.height * ratio) * 0.92;
+      for (const scale of [1, 0.84, 0.70, 0.58]) {
+        const width = maxWidth * scale;
+        const height = width / ratio;
+        for (const offsetX of [0, -0.09, 0.09]) {
+          for (const offsetY of [0, -0.09, 0.09]) {
+            const card = detectInGuide(luma, {
+              x: (image.width - width) / 2 + offsetX * width,
+              y: (image.height - height) / 2 + offsetY * height,
+              width,
+              height,
+            }, true);
+            if (!card) continue;
+            if (best && !similarBounds(best, card)) return null;
+            if (!best || card.width * card.height > best.width * best.height) best = card;
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  window.tsunaguCardDetection = { detectCard, detectPhoto };
 })();

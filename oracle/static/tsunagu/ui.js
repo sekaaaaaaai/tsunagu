@@ -91,9 +91,9 @@ function attachPhotoPicker(form) {
     }
 
     buttons.forEach((button) => { button.disabled = true; });
-    showStatus("写真を準備しています…");
+    showStatus(analyze ? "写真を準備しています…" : "写真を補正しています…");
     try {
-      const photo = analyze ? source : await resizedPhoto(source, maxSize);
+      const photo = analyze ? source : await prepareSelectedPhoto(source, maxSize);
       if (current !== generation) return;
       if (photo !== source && typeof DataTransfer === "function") {
         const files = new DataTransfer();
@@ -235,7 +235,7 @@ function attachPhotoAnalysis(form) {
   };
 }
 
-async function resizedPhoto(source, maxSize) {
+async function prepareSelectedPhoto(source, maxSize) {
   const sourceUrl = URL.createObjectURL(source);
   try {
     const image = new Image();
@@ -251,11 +251,34 @@ async function resizedPhoto(source, maxSize) {
     context.fillStyle = "#ffffff";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.86));
-    if (!blob || (source.size <= maxSize && blob.size > maxSize)) return source;
+    const corrected = enhanceSelectedPhoto(canvas);
+    const blob = await new Promise((resolve) => corrected.toBlob(resolve, "image/jpeg", 0.9));
+    if (!blob || (blob.size > maxSize && source.size <= maxSize)) return source;
     return new File([blob], "card.jpg", { type: "image/jpeg" });
   } finally {
     URL.revokeObjectURL(sourceUrl);
+  }
+}
+
+function enhanceSelectedPhoto(canvas) {
+  const processor = window.tsunaguCardPhoto;
+  if (!processor) return canvas;
+  try {
+    const scale = Math.min(1, 360 / Math.max(canvas.width, canvas.height));
+    const sample = document.createElement("canvas");
+    sample.width = Math.max(1, Math.round(canvas.width * scale));
+    sample.height = Math.max(1, Math.round(canvas.height * scale));
+    const context = sample.getContext("2d", { willReadFrequently: true });
+    context.drawImage(canvas, 0, 0, sample.width, sample.height);
+    const pixels = context.getImageData(0, 0, sample.width, sample.height);
+    const card = window.tsunaguCardDetection?.detectPhoto(pixels);
+    const corners = card?.corners.map(({ x, y }) => ({
+      x: x * canvas.width / sample.width,
+      y: y * canvas.height / sample.height,
+    }));
+    return processor.process(canvas, corners);
+  } catch {
+    return canvas;
   }
 }
 

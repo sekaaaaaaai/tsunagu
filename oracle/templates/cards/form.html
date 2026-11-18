@@ -2,8 +2,9 @@
 {% load static %}
 {% block title %}{% if card %}名刺を編集{% else %}新しい名刺を登録{% endif %}{% endblock %}
 {% block page_scripts %}
+<script src="{% static 'tsunagu/card-detection.js' %}" defer></script>
+<script src="{% static 'tsunagu/card-photo.js' %}" defer></script>
 {% if can_analyze and not card and not form.is_bound %}
-  <script src="{% static 'tsunagu/card-detection.js' %}" defer></script>
   <script src="{% static 'tsunagu/card-camera.js' %}" defer></script>
 {% endif %}
 {% endblock %}

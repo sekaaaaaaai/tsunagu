@@ -74,6 +74,7 @@ window.attachTsunaguCamera = function attachCamera(form, useCapturedPhoto, draft
     if (capturing || !stream) return;
     capturing = true;
     shutter.disabled = true;
+    status.textContent = "写真を補正しています…";
     const current = attempt;
     const x = Math.max(0, box.x - box.width * 0.04);
     const y = Math.max(0, box.y - box.height * 0.04);
@@ -86,7 +87,12 @@ window.attachTsunaguCamera = function attachCamera(form, useCapturedPhoto, draft
       canvas.height = Math.max(1, Math.round(height * scale));
       canvas.getContext("2d").drawImage(video, source.x + x * source.width, source.y + y * source.height,
         width, height, 0, 0, canvas.width, canvas.height);
-      const image = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+      const corners = box.corners?.map((point) => ({
+        x: (point.x - x) * source.width / width * canvas.width,
+        y: (point.y - y) * source.height / height * canvas.height,
+      }));
+      const corrected = window.tsunaguCardPhoto?.process(canvas, corners) ?? canvas;
+      const image = await new Promise((resolve) => corrected.toBlob(resolve, "image/jpeg", 0.9));
       if (current !== attempt) return;
       if (!image) throw new Error("Camera snapshot unavailable");
       await useCapturedPhoto(new File([image], "card-camera.jpg", { type: "image/jpeg" }));
@@ -94,6 +100,45 @@ window.attachTsunaguCamera = function attachCamera(form, useCapturedPhoto, draft
     } catch {
       if (current === attempt) showRetry("写真を撮影できませんでした。もう一度お試しください。");
     }
+  }
+
+  function scan({ source, frame }) {
+    // Sample around the guide so a tall screen doesn't shrink the card in the detector.
+    const sampleX = Math.max(0, frame.x - frame.width * 0.12);
+    const sampleY = Math.max(0, frame.y - frame.height * 0.18);
+    const sampleWidth = Math.min(1 - sampleX, frame.width * 1.24);
+    const sampleHeight = Math.min(1 - sampleY, frame.height * 1.36);
+    const sourceWidth = source.width * sampleWidth;
+    const sourceHeight = source.height * sampleHeight;
+    const scale = Math.min(1, 260 / Math.max(sourceWidth, sourceHeight));
+    const width = Math.max(1, Math.round(sourceWidth * scale));
+    const height = Math.max(1, Math.round(sourceHeight * scale));
+    if (sample.width !== width || sample.height !== height) {
+      sample.width = width;
+      sample.height = height;
+    }
+    sampleContext.drawImage(video, source.x + sampleX * source.width, source.y + sampleY * source.height,
+      sourceWidth, sourceHeight, 0, 0, width, height);
+    const data = sampleContext.getImageData(0, 0, width, height);
+    const box = window.tsunaguCardDetection.detectCard(data, {
+      x: (frame.x - sampleX) / sampleWidth * width,
+      y: (frame.y - sampleY) / sampleHeight * height,
+      width: frame.width / sampleWidth * width,
+      height: frame.height / sampleHeight * height,
+    });
+    const project = (point) => ({
+      x: sampleX + point.x / width * sampleWidth,
+      y: sampleY + point.y / height * sampleHeight,
+    });
+    return {
+      pixels: data.data,
+      candidate: box && {
+        ...project(box),
+        width: box.width / width * sampleWidth,
+        height: box.height / height * sampleHeight,
+        corners: box.corners?.map(project),
+      },
+    };
   }
 
   function watch() {
@@ -107,48 +152,18 @@ window.attachTsunaguCamera = function attachCamera(form, useCapturedPhoto, draft
       lastTime = video.currentTime;
       const layout = geometry();
       if (!layout) return;
-      const { source, frame } = layout;
-      // Sample around the guide so a tall screen doesn't shrink the card in the detector.
-      const sampleX = Math.max(0, frame.x - frame.width * 0.12);
-      const sampleY = Math.max(0, frame.y - frame.height * 0.18);
-      const sampleWidth = Math.min(1 - sampleX, frame.width * 1.24);
-      const sampleHeight = Math.min(1 - sampleY, frame.height * 1.36);
-      const sourceWidth = source.width * sampleWidth;
-      const sourceHeight = source.height * sampleHeight;
-      const scale = Math.min(1, 260 / Math.max(sourceWidth, sourceHeight));
-      const width = Math.max(1, Math.round(sourceWidth * scale));
-      const height = Math.max(1, Math.round(sourceHeight * scale));
-      if (sample.width !== width || sample.height !== height) {
-        sample.width = width;
-        sample.height = height;
-        previousPixels = null;
-      }
       try {
-        sampleContext.drawImage(video, source.x + sampleX * source.width, source.y + sampleY * source.height,
-          sourceWidth, sourceHeight, 0, 0, sample.width, sample.height);
-        const data = sampleContext.getImageData(0, 0, sample.width, sample.height);
-        const box = window.tsunaguCardDetection.detectCard(data, {
-          x: (frame.x - sampleX) / sampleWidth * sample.width,
-          y: (frame.y - sampleY) / sampleHeight * sample.height,
-          width: frame.width / sampleWidth * sample.width,
-          height: frame.height / sampleHeight * sample.height,
-        });
+        const { pixels, candidate } = scan(layout);
         const now = performance.now();
-        const candidate = box && {
-          x: sampleX + box.x / sample.width * sampleWidth,
-          y: sampleY + box.y / sample.height * sampleHeight,
-          width: box.width / sample.width * sampleWidth,
-          height: box.height / sample.height * sampleHeight,
-        };
         guide.toggleAttribute("data-aligned", Boolean(candidate));
         const message = candidate ? "そのまま動かさずにお待ちください。" : "名刺を枠に合わせてください。";
         if (status.textContent !== message) status.textContent = message;
-        if (!candidate || !latest || now - lastSeen > 350 || imageMoved(previousPixels, data.data)
-          || Object.keys(candidate).some((key) => Math.abs(candidate[key] - latest[key]) > 0.02)) {
+        if (!candidate || !latest || now - lastSeen > 350 || imageMoved(previousPixels, pixels)
+          || ["x", "y", "width", "height"].some((key) => Math.abs(candidate[key] - latest[key]) > 0.02)) {
           steadySince = now;
           latest = candidate;
         }
-        previousPixels = data.data;
+        previousPixels = pixels;
         lastSeen = now;
         if (candidate && now - steadySince >= 650) void capture(layout, candidate);
       } catch {
@@ -192,7 +207,12 @@ window.attachTsunaguCamera = function attachCamera(form, useCapturedPhoto, draft
 
   shutter.addEventListener("click", () => {
     const layout = geometry();
-    if (layout && video.readyState >= 2) void capture(layout, layout.frame);
+    if (!layout || video.readyState < 2) return;
+    try {
+      void capture(layout, scan(layout).candidate ?? layout.frame);
+    } catch {
+      void capture(layout, layout.frame);
+    }
   });
   open.addEventListener("click", start);
   close.addEventListener("click", showEntry);
