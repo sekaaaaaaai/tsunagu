@@ -1,59 +1,93 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{{ card.name }}{% endblock %}
+{% block page_styles %}
+  <link rel="stylesheet" href="{% static 'tsunagu/card-browse.css' %}">
+{% endblock %}
 {% block content %}
 {% url 'card-list' as list_url %}
 {% url 'card-edit' card.pk as edit_url %}
 {% url 'card-delete' card.pk as delete_url %}
 {% with back_url=return_url|default:list_url %}
-<a class="back" href="{{ back_url }}">← 一覧へ戻る</a>
-<header class="page-header">
-  <div>
-    <h1>{{ card.name }}</h1>
-    <p class="muted intro">{{ card.company|default:"会社未登録" }}</p>
-  </div>
-  {% include "cards/favorite_button.html" with large=True next_url=request.get_full_path %}
-</header>
-<div class="detail-layout">
-  <div>
+<article class="browse-screen" aria-labelledby="card-detail-title">
+  <a class="browse-back" href="{{ back_url }}">
+    <span class="ui-icon ui-icon--back" aria-hidden="true"></span>一覧へ戻る
+  </a>
+
+  <header class="browse-detail-header">
+    <div class="browse-identity">
+      <span class="browse-avatar browse-avatar--detail" aria-hidden="true">{{ card.name|first }}</span>
+      <div>
+        <h1 id="card-detail-title">{{ card.name }}</h1>
+        {% if card.company %}<p class="browse-identity-company">{{ card.company }}</p>{% endif %}
+        {% if card.department or card.role %}
+          <p class="browse-identity-position">{{ card.department }}{% if card.department and card.role %} / {% endif %}{{ card.role }}</p>
+        {% endif %}
+      </div>
+    </div>
+    <div class="browse-detail-controls">
+      {% include "cards/favorite_button.html" with next_url=request.get_full_path %}
+      <a class="button" href="{{ edit_url }}?next={{ back_url|urlencode:'' }}">
+        <span class="ui-icon ui-icon--edit" aria-hidden="true"></span>編集
+      </a>
+    </div>
+  </header>
+
+  <div class="browse-detail-grid{% if card.image %} has-photo{% endif %}">
+    <div class="browse-detail-information">
+      {% if card.email or card.phone %}
+        <section class="browse-detail-section" aria-labelledby="card-contact-title">
+          <h2 id="card-contact-title">連絡先</h2>
+          <ul class="browse-contact-list" role="list">
+            {% if card.email %}
+              <li>
+                <a href="mailto:{{ card.email }}">
+                  <span class="ui-icon ui-icon--mail" aria-hidden="true"></span>
+                  <span><span class="browse-contact-label">メール</span>{{ card.email }}</span>
+                </a>
+              </li>
+            {% endif %}
+            {% if card.phone %}
+              <li>
+                <a href="tel:{{ card.phone|urlencode:'' }}">
+                  <span class="ui-icon ui-icon--phone" aria-hidden="true"></span>
+                  <span><span class="browse-contact-label">電話</span>{{ card.phone }}</span>
+                </a>
+              </li>
+            {% endif %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {% if card.note %}
+        <section class="browse-detail-section" aria-labelledby="card-note-title">
+          <h2 id="card-note-title">出会いのメモ</h2>
+          <p class="browse-detail-note">{{ card.note }}</p>
+        </section>
+      {% endif %}
+
+      <section class="browse-detail-section" aria-labelledby="card-record-title">
+        <h2 id="card-record-title">登録情報</h2>
+        <dl class="browse-detail-meta">
+          {% if card.met_on %}<dt>交換日</dt><dd>{{ card.met_on|date:"Y/m/d" }}</dd>{% endif %}
+          {% if card.tag %}<dt>タグ</dt><dd><span class="tag">{{ card.tag }}</span></dd>{% endif %}
+          <dt>登録日</dt><dd>{{ card.created_at|date:"Y/m/d" }}</dd>
+        </dl>
+      </section>
+    </div>
+
     {% if card.image %}
-      <div class="card-photo">
+      <section class="browse-detail-section browse-detail-photo" aria-labelledby="card-photo-title">
+        <h2 id="card-photo-title">名刺の写真</h2>
         <img src="{% url 'card-photo' card.pk %}?v={{ card.version }}" alt="{{ card.name }}の名刺" data-card-photo>
         <p class="muted" hidden>写真を読み込めませんでした。</p>
-      </div>
-    {% else %}
-      <div class="paper-card">
-        <span class="paper-company">{{ card.company|default:"会社未登録" }}</span>
-        <div>
-          <p class="muted small">{{ card.department }}{% if card.department and card.role %} / {% endif %}{{ card.role }}</p>
-          <p class="paper-name">{{ card.name }}</p>
-        </div>
-        <div class="muted small">{{ card.email }}{% if card.email and card.phone %}<br>{% endif %}{{ card.phone }}</div>
-      </div>
-      <p class="muted small photo-hint">入力情報から作成した名刺イメージ</p>
+      </section>
     {% endif %}
-    <dl class="meta">
-      <dt>交換日</dt><dd>{{ card.met_on|date:"Y / m / d"|default:"未登録" }}</dd>
-      <dt>タグ</dt><dd>{% if card.tag %}<span class="tag">{{ card.tag }}</span>{% else %}未設定{% endif %}</dd>
-      <dt>登録日</dt><dd>{{ card.created_at|date:"Y / m / d" }}</dd>
-    </dl>
   </div>
-  <div class="detail-info">
-    <h2>連絡先</h2>
-    <dl class="meta">
-      <dt>メール</dt><dd>{% if card.email %}<a href="mailto:{{ card.email }}">{{ card.email }}</a>{% else %}未登録{% endif %}</dd>
-      <dt>電話</dt><dd>{% if card.phone %}<a href="tel:{{ card.phone|urlencode:'' }}">{{ card.phone }}</a>{% else %}未登録{% endif %}</dd>
-      <dt>部署</dt><dd>{{ card.department|default:"未登録" }}</dd>
-      <dt>役職</dt><dd>{{ card.role|default:"未登録" }}</dd>
-    </dl>
-    <section class="note-section">
-      <h2>出会いのメモ</h2>
-      <p class="note">{{ card.note|default:"メモはまだありません。" }}</p>
-    </section>
-    <div class="detail-actions">
-      <a class="button primary" href="{{ edit_url }}?next={{ back_url|urlencode:'' }}">情報を編集</a>
-      <a class="text-button danger" href="{{ delete_url }}?next={{ back_url|urlencode:'' }}">名刺を削除</a>
-    </div>
-  </div>
-</div>
+
+  <footer class="browse-detail-footer">
+    <a class="text-button danger" href="{{ delete_url }}?next={{ back_url|urlencode:'' }}">名刺を削除</a>
+  </footer>
+</article>
 {% endwith %}
 {% endblock %}

@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}{% if card %}名刺を編集{% else %}新しい名刺を登録{% endif %}{% endblock %}
+{% block page_styles %}
+<link rel="stylesheet" href="{% static 'tsunagu/card-entry.css' %}">
+{% endblock %}
 {% block page_scripts %}
 <script src="{% static 'tsunagu/card-detection.js' %}" defer></script>
 <script src="{% static 'tsunagu/card-photo.js' %}" defer></script>
@@ -8,15 +11,17 @@
   <script src="{% static 'tsunagu/card-camera.js' %}" defer></script>
 {% endif %}
 {% endblock %}
+{% block mobile_navigation %}{% endblock %}
 {% block content %}
 {% url 'card-list' as list_url %}
 {% with back_url=return_url|default:list_url %}
-<a class="back" href="{{ back_url }}" data-save-draft>← 一覧へ戻る</a>
-<header class="page-header">
-  <div>
+<div class="card-entry">
+  <header class="entry-header">
+    <a class="button entry-back-button" href="{{ back_url }}" data-save-draft aria-label="一覧へ戻る" title="一覧へ戻る">
+      <span class="ui-icon ui-icon--back" aria-hidden="true"></span>
+    </a>
     <h1>{% if card %}名刺を編集{% else %}新しい名刺を登録{% endif %}</h1>
-  </div>
-</header>
+  </header>
 <form method="post" enctype="multipart/form-data" autocomplete="off" id="card-form"
       data-bound="{{ form.is_bound|yesno:'true,false' }}"
       data-draft-url="{% url 'card-draft' %}{% if card %}?card={{ card.pk }}{% endif %}">
@@ -25,7 +30,6 @@
   {% for hidden in form.hidden_fields %}{{ hidden }}{{ hidden.errors }}{% endfor %}
   <input type="hidden" name="draft_version" id="draft-version" value="{{ request.POST.draft_version }}">
   {% if form.non_field_errors %}<div class="error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-  <div class="draft-save-status" role="status" data-draft-status hidden></div>
   <section class="draft-offer duplicate-warning" data-draft-offer hidden>
     <h2>保存途中の下書きがあります</h2>
     <p data-draft-summary></p>
@@ -51,7 +55,9 @@
         <div class="card-camera-guide" data-camera-guide aria-hidden="true"></div>
       </div>
       <header class="card-camera-header">
-        <button type="button" class="card-camera-back" data-camera-close aria-label="戻る"><span aria-hidden="true">‹</span></button>
+        <button type="button" class="card-camera-back entry-camera-back" data-camera-close aria-label="入力フォームに戻る" title="入力フォームに戻る">
+          <span class="ui-icon ui-icon--back" aria-hidden="true"></span>
+        </button>
         <h2 id="card-camera-title">名刺を読み取る</h2>
       </header>
       <footer class="card-camera-footer">
@@ -67,60 +73,81 @@
       </footer>
     </dialog>
   {% endif %}
-  <div data-card-entry>
-  {% if can_analyze and not card and not form.is_bound %}
-    <button type="button" class="button card-camera-open" data-camera-open hidden>カメラで読み取る</button>
-  {% endif %}
-  <p class="muted intro">氏名だけで登録できます。</p>
-  <div class="form-quick-layout">
-    <div class="quick-fields">
-      {% include "cards/field.html" with field=form.name %}
-      {% include "cards/field.html" with field=form.company %}
-    </div>
-    <div>
-      <section class="upload">
-        <div class="upload-icon" aria-hidden="true">▧</div>
-        <h2>名刺の写真</h2>
-        <label class="button file-button">
-          写真を選ぶ
-          <input id="{{ form.image.id_for_label }}" name="{{ form.image.html_name }}" type="file" accept="image/jpeg,image/png,image/webp">
-        </label>
-        {{ form.image.errors }}
-        <p class="muted small" role="status" data-photo-status hidden></p>
+  <div class="entry-layout" data-card-entry>
+    <section class="entry-panel entry-basics" aria-labelledby="entry-basics-heading">
+      <h2 id="entry-basics-heading">基本情報</h2>
+      <div class="entry-basic-fields">
+        {% include "cards/field.html" with field=form.name %}
+        {% include "cards/field.html" with field=form.company %}
+      </div>
+    </section>
+    <section class="entry-panel entry-photo" aria-labelledby="entry-photo-heading">
+      <h2 id="entry-photo-heading">名刺の写真</h2>
+      <div class="entry-image">
         <img class="upload-preview" alt="選択した名刺のプレビュー" data-photo-preview hidden>
-        <button class="text-button" type="button" data-photo-clear hidden>選択を取り消す</button>
-        {% if can_analyze %}
-          <div class="photo-analysis" data-photo-analysis="{% url 'card-analyze' %}" hidden>
-            <button class="button" type="button" data-photo-read aria-describedby="photo-analysis-hint">写真から読み取る</button>
-            <p class="muted small" id="photo-analysis-hint">読み取り時に写真をOpenAIへ送信し、空欄に候補を入力します。</p>
-            <p class="photo-analysis-status small" role="status" data-photo-analysis-status></p>
-          </div>
-        {% endif %}
         {% if card.image %}
           <img class="upload-preview" src="{% url 'card-photo' card.pk %}?v={{ card.version }}" alt="保存済みの名刺" data-photo-existing>
-          <label class="checkbox-label">{{ form.remove_image }} {{ form.remove_image.label }}</label>
-          {{ form.remove_image.errors }}
         {% endif %}
-      </section>
-      <p class="muted small upload-hint">JPEG・PNG・WebPに対応。写真は下書きに含まれません。</p>
-    </div>
-  </div>
-  <details class="form-details"{% if form.errors %} open{% endif %}>
-    <summary>詳細を追加 <span class="muted small">部署・連絡先・交換日・タグ・メモ</span></summary>
-    <div class="fields">
-      {% for field in form.visible_fields %}
-        {% if field.name != "name" and field.name != "company" and field.name != "image" and field.name != "remove_image" %}
-          {% include "cards/field.html" with field=field %}
+        <button class="button entry-clear-photo" type="button" data-photo-clear hidden aria-label="選択した写真を取り消す" title="選択した写真を取り消す">
+          <span class="ui-icon ui-icon--close" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="entry-photo-actions">
+        {% if can_analyze and not card and not form.is_bound %}
+          <button type="button" class="button" data-camera-open hidden>
+            <span class="ui-icon ui-icon--camera" aria-hidden="true"></span>
+            カメラで読み取る
+          </button>
         {% endif %}
-      {% endfor %}
+        <label class="button file-button">
+          <span class="ui-icon ui-icon--photo" aria-hidden="true"></span>
+          写真を選ぶ
+          <input id="{{ form.image.id_for_label }}" name="{{ form.image.html_name }}" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="entry-photo-formats">
+        </label>
+      </div>
+      <p class="muted small" id="entry-photo-formats">JPEG・PNG・WebPに対応。写真は下書きに含まれません。</p>
+      {{ form.image.errors }}
+      <p class="entry-photo-status small" role="status" data-photo-status hidden></p>
+      {% if can_analyze %}
+        <div class="photo-analysis" data-photo-analysis="{% url 'card-analyze' %}" hidden>
+          <button class="button" type="button" data-photo-read aria-describedby="photo-analysis-hint">写真から読み取る</button>
+          <p class="muted small" id="photo-analysis-hint">読み取り時に写真をOpenAIへ送信し、空欄に候補を入力します。</p>
+          <p class="photo-analysis-status small" role="status" data-photo-analysis-status></p>
+        </div>
+      {% endif %}
+      {% if card.image %}
+        <label class="checkbox-label">{{ form.remove_image }} {{ form.remove_image.label }}</label>
+        {{ form.remove_image.errors }}
+      {% endif %}
+    </section>
+    <details class="entry-panel entry-details"{% if form.errors or card %} open{% endif %}>
+      <summary>
+        <span>詳細情報 <span class="muted small entry-details-hint">連絡先・交換日・タグ・メモ</span></span>
+        <span class="ui-icon ui-icon--chevron" aria-hidden="true"></span>
+      </summary>
+      <div class="entry-details-body">
+        <div class="fields">
+          {% include "cards/field.html" with field=form.department %}
+          {% include "cards/field.html" with field=form.role %}
+          {% include "cards/field.html" with field=form.email %}
+          {% include "cards/field.html" with field=form.phone %}
+        </div>
+        <div class="fields entry-details-notes">
+          {% include "cards/field.html" with field=form.met_on %}
+          {% include "cards/field.html" with field=form.tag %}
+          {% include "cards/field.html" with field=form.note %}
+        </div>
+      </div>
+    </details>
+  </div>
+  <footer class="entry-footer">
+    <div class="draft-save-status" role="status" data-draft-status hidden></div>
+    <div class="entry-save-actions">
+      <button class="button primary" type="submit" name="save_action" value="save">{% if card %}変更を保存{% else %}名刺を登録{% endif %}</button>
+      <button class="button" type="submit" name="save_action" value="next">保存して次を登録</button>
     </div>
-  </details>
-  <div class="form-actions">
-    <button class="button primary" type="submit" name="save_action" value="save">{% if card %}変更を保存{% else %}名刺を登録{% endif %}</button>
-    <button class="button" type="submit" name="save_action" value="next">保存して次を登録</button>
-    <a class="text-button" href="{{ back_url }}" data-save-draft>一覧へ戻る</a>
-  </div>
-  </div>
+  </footer>
 </form>
+</div>
 {% endwith %}
 {% endblock %}

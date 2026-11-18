@@ -14,6 +14,7 @@
   <link rel="manifest" href="{% url 'manifest' %}">
   <script src="{% static 'tsunagu/theme-init.js' %}"></script>
   <link rel="stylesheet" href="{% static 'tsunagu/style.css' %}">
+  {% block page_styles %}{% endblock %}
   {% block page_scripts %}{% endblock %}
   <script src="{% static 'tsunagu/ui.js' %}" defer></script>
   {% if pull_to_refresh %}
@@ -28,6 +29,8 @@
   </div>
 {% endif %}
 {% url 'card-list' as list_url %}
+{% url 'card-create' as create_url %}
+{% with route=request.resolver_match.url_name %}
 <div class="app-shell{% if not user.is_authenticated %} auth-shell{% endif %}">
   {% if user.is_authenticated %}
     <aside class="sidebar">
@@ -35,44 +38,59 @@
         <span class="brand-mark" aria-hidden="true">t</span>tsunagu<span class="brand-dot">.</span>
       </a>
       <nav aria-label="名刺帳">
-        <a class="nav-item{% if not favorite_filter %} active{% endif %}" href="{{ list_url }}"><span aria-hidden="true">▤</span>すべての名刺</a>
-        <a class="nav-item{% if favorite_filter %} active{% endif %}" href="{{ list_url }}?favorite=1"><span aria-hidden="true">☆</span>お気に入り</a>
+        <a class="nav-item{% if not favorite_filter %} active{% endif %}" href="{{ list_url }}"{% if route == 'card-list' and not favorite_filter %} aria-current="page"{% endif %}>
+          <span class="ui-icon ui-icon--list" aria-hidden="true"></span>名刺一覧
+        </a>
+        <a class="nav-item{% if favorite_filter %} active{% endif %}" href="{{ list_url }}?favorite=1"{% if favorite_filter %} aria-current="page"{% endif %}>
+          <span class="ui-icon ui-icon--star" aria-hidden="true"></span>お気に入り
+        </a>
       </nav>
-      <div class="sidebar-bottom">
-        <span class="privacy-dot"></span> 自分だけの名刺帳
-        <p class="muted small">{{ user.get_username }}</p>
-        {% include "cards/account.html" %}
-      </div>
     </aside>
   {% endif %}
   <main id="main">
-    <div class="mobile-brand">
+    <header class="app-topbar">
       <a class="brand" href="{{ list_url }}">tsunagu<span class="brand-dot">.</span></a>
-      {% if user.is_authenticated %}
-        {% include "cards/account.html" %}
-      {% endif %}
-    </div>
-    <div class="appearance-bar" hidden>
-      <label class="theme-control">
-        <span>表示モード</span>
-        <select id="appearance">
-          <option value="system">自動（端末設定）</option>
-          <option value="light">ライト</option>
-          <option value="dark">ダーク</option>
-        </select>
-      </label>
-    </div>
+      <details class="app-settings">
+        <summary class="icon-action" aria-label="設定" title="設定">
+          <span class="ui-icon ui-icon--settings" aria-hidden="true"></span>
+        </summary>
+        <div class="app-settings-panel">
+          {% if user.is_authenticated %}<p class="app-settings-user">{{ user.get_username }}</p>{% endif %}
+          <div class="appearance-bar" hidden>
+            <label class="theme-control">
+              <span>表示モード</span>
+              <select id="appearance">
+                <option value="system">自動（端末設定）</option>
+                <option value="light">ライト</option>
+                <option value="dark">ダーク</option>
+              </select>
+            </label>
+          </div>
+          {% if user.is_authenticated %}{% include "cards/account.html" %}{% endif %}
+        </div>
+      </details>
+    </header>
     {% for message in messages %}
       <div class="{% if message.tags == 'error' %}error{% else %}notice{% endif %}" role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}">{{ message }}</div>
     {% endfor %}
     {% block content %}{% endblock %}
   </main>
+  {% block mobile_navigation %}
   {% if user.is_authenticated %}
     <nav class="mobile-nav" aria-label="メインメニュー">
-      <a{% if not favorite_filter %} class="active"{% endif %} href="{{ list_url }}"><span aria-hidden="true">▤</span>すべての名刺</a>
-      <a{% if favorite_filter %} class="active"{% endif %} href="{{ list_url }}?favorite=1"><span aria-hidden="true">☆</span>お気に入り</a>
+      <a{% if not favorite_filter %} class="active"{% endif %} href="{{ list_url }}"{% if route == 'card-list' and not favorite_filter %} aria-current="page"{% endif %}>
+        <span class="ui-icon ui-icon--list" aria-hidden="true"></span>名刺一覧
+      </a>
+      <a class="mobile-nav-create" href="{{ create_url }}?next={{ request.get_full_path|urlencode:'' }}" aria-label="名刺を登録">
+        <span class="mobile-nav-create-symbol"><span class="ui-icon ui-icon--plus" aria-hidden="true"></span></span>登録
+      </a>
+      <a{% if favorite_filter %} class="active"{% endif %} href="{{ list_url }}?favorite=1"{% if favorite_filter %} aria-current="page"{% endif %}>
+        <span class="ui-icon ui-icon--star" aria-hidden="true"></span>お気に入り
+      </a>
     </nav>
   {% endif %}
+  {% endblock %}
 </div>
+{% endwith %}
 </body>
 </html>

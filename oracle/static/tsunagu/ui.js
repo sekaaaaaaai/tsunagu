@@ -1,5 +1,17 @@
 "use strict";
 
+const settingsMenu = document.querySelector(".app-settings");
+if (settingsMenu) {
+  document.addEventListener("pointerdown", (event) => {
+    if (settingsMenu.open && !settingsMenu.contains(event.target)) settingsMenu.open = false;
+  });
+  settingsMenu.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !settingsMenu.open) return;
+    settingsMenu.open = false;
+    settingsMenu.querySelector("summary").focus();
+  });
+}
+
 const appearance = document.querySelector("#appearance");
 if (appearance && window.tsunaguAppearance) {
   appearance.value = window.tsunaguAppearance.getPreference();

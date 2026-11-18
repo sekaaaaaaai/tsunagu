@@ -1,82 +1,101 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{% if favorite_filter %}お気に入り{% else %}すべての名刺{% endif %}{% endblock %}
+{% block page_styles %}
+  <link rel="stylesheet" href="{% static 'tsunagu/card-browse.css' %}">
+{% endblock %}
 {% block content %}
 {% url 'card-list' as list_url %}
 {% url 'card-create' as create_url %}
-<header class="page-header">
-  <h1>{% if favorite_filter %}お気に入り{% else %}すべての名刺{% endif %}</h1>
-  <a class="button primary desktop-add" href="{{ create_url }}?next={{ request.get_full_path|urlencode:"" }}">＋ 名刺を登録</a>
-</header>
-<form class="toolbar" id="card-filter" action="{{ list_url }}" method="get">
-  {% if favorite_filter %}<input type="hidden" name="favorite" value="1">{% endif %}
-  <label class="search-field">
-    <span class="sr-only">名前・会社・メモで検索</span><span aria-hidden="true">⌕</span>
-    <input type="search" name="q" value="{{ q }}" placeholder="名前・会社・メモで検索" maxlength="120">
-  </label>
-  <label class="tag-filter">
-    <span class="sr-only">タグで絞り込み</span>
-    <select name="tag">
-      <option value="">すべてのタグ</option>
-      {% for tag in tags %}
-        <option value="{{ tag }}"{% if tag == tag_filter %} selected{% endif %}>{{ tag }}</option>
-      {% endfor %}
-      {% if tag_filter and tag_filter not in tags %}<option value="{{ tag_filter }}" selected>{{ tag_filter }}</option>{% endif %}
-    </select>
-  </label>
-  <label class="sort-filter">
-    <span class="sr-only">並べ替え</span>
-    <select name="sort">
-      <option value="newest"{% if sort == "newest" %} selected{% endif %}>登録が新しい順</option>
-      <option value="name"{% if sort == "name" %} selected{% endif %}>氏名順</option>
-      <option value="company"{% if sort == "company" %} selected{% endif %}>会社名順</option>
-      <option value="metOn"{% if sort == "metOn" %} selected{% endif %}>交換日が新しい順</option>
-    </select>
-  </label>
-  <button class="button filter-submit" type="submit">検索</button>
-</form>
-<div class="list-caption">
-  <span>{{ page.paginator.count }}件</span>
-  <a class="text-button" href="{% url 'card-export' %}">CSV出力</a>
-</div>
-{% if cards %}
-  <div class="card-list" aria-label="登録された名刺">
-    <div class="list-head" aria-hidden="true"><span>名前 / 役職</span><span>会社</span><span>タグ</span><span>お気に入り</span></div>
-    {% for card in cards %}
-      <article class="card-row" id="card-{{ card.pk }}">
-        <a class="person" href="{% url 'card-detail' card.pk %}?next={{ request.get_full_path|urlencode:"" }}%23card-{{ card.pk }}">
-          <span class="avatar" aria-hidden="true">{{ card.name|first }}</span>
-          <span>
-            <span class="person-name">{{ card.name }}</span>
-            {% if card.role %}<span class="muted small">{{ card.role }}</span>{% endif %}
-          </span>
-        </a>
-        <div class="company">
-          <span>{{ card.company|default:"会社未登録" }}</span>
-          {% if card.department %}<span class="muted small">{{ card.department }}</span>{% endif %}
-        </div>
-        {% if card.tag %}<span class="tag">{{ card.tag }}</span>{% else %}<span class="tag untagged">未設定</span>{% endif %}
-        {% include "cards/favorite_button.html" with next_url=request.get_full_path %}
-      </article>
-    {% endfor %}
+<section class="browse-screen" aria-labelledby="browse-title">
+  <header class="browse-header">
+    <h1 id="browse-title">{% if favorite_filter %}お気に入り{% else %}すべての名刺{% endif %}</h1>
+    <a class="button primary desktop-add" href="{{ create_url }}?next={{ request.get_full_path|urlencode:"" }}">
+      <span class="ui-icon ui-icon--plus" aria-hidden="true"></span>名刺を登録
+    </a>
+  </header>
+
+  <form class="browse-filters" id="card-filter" action="{{ list_url }}" method="get" role="search" aria-label="名刺を検索">
+    {% if favorite_filter %}<input type="hidden" name="favorite" value="1">{% endif %}
+    <div class="browse-search">
+      <label class="sr-only" for="card-search">名前・会社・メモで検索</label>
+      <input id="card-search" type="search" name="q" value="{{ q }}" placeholder="名前・会社・メモで検索" maxlength="120">
+      <button class="browse-search-button" type="submit" aria-label="検索と絞り込みを適用" title="検索と絞り込みを適用">
+        <span class="ui-icon ui-icon--search" aria-hidden="true"></span>
+      </button>
+    </div>
+    <div class="browse-filter-options">
+      <label class="browse-filter">
+        <span>タグ</span>
+        <select name="tag">
+          <option value="">すべてのタグ</option>
+          {% for tag in tags %}
+            <option value="{{ tag }}"{% if tag == tag_filter %} selected{% endif %}>{{ tag }}</option>
+          {% endfor %}
+          {% if tag_filter and tag_filter not in tags %}<option value="{{ tag_filter }}" selected>{{ tag_filter }}</option>{% endif %}
+        </select>
+      </label>
+      <label class="browse-filter">
+        <span>並べ替え</span>
+        <select name="sort">
+          <option value="newest"{% if sort == "newest" %} selected{% endif %}>登録が新しい順</option>
+          <option value="name"{% if sort == "name" %} selected{% endif %}>氏名順</option>
+          <option value="company"{% if sort == "company" %} selected{% endif %}>会社名順</option>
+          <option value="metOn"{% if sort == "metOn" %} selected{% endif %}>交換日が新しい順</option>
+        </select>
+      </label>
+    </div>
+  </form>
+
+  <div class="browse-results">
+    <span>{{ page.paginator.count }}件</span>
+    <a class="browse-export" href="{% url 'card-export' %}">
+      <span class="ui-icon ui-icon--download" aria-hidden="true"></span>CSV出力
+    </a>
   </div>
-  {% if page.has_other_pages %}
-    <nav class="pagination" aria-label="ページ">
-      {% if page.has_previous %}<a class="button" href="{% querystring page=page.previous_page_number %}">前のページ</a>{% endif %}
-      <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
-      {% if page.has_next %}<a class="button" href="{% querystring page=page.next_page_number %}">次のページ</a>{% endif %}
-    </nav>
-  {% endif %}
-{% else %}
-  <section class="empty-state">
-    <div class="empty-mark" aria-hidden="true">▧</div>
-    {% if q or tag_filter or favorite_filter %}
-      <h2>条件に合う名刺がありません</h2>
-      <a class="button" href="{{ list_url }}">すべての名刺を表示</a>
-    {% else %}
-      <h2>登録された名刺はありません</h2>
-      <a class="button primary" href="{{ create_url }}">＋ 最初の名刺を登録</a>
+  {% if cards %}
+    <ul class="browse-list" role="list" aria-label="登録された名刺">
+      {% for card in cards %}
+        <li class="browse-row" id="card-{{ card.pk }}">
+          <a class="browse-row-link" href="{% url 'card-detail' card.pk %}?next={{ request.get_full_path|urlencode:"" }}%23card-{{ card.pk }}">
+            <span class="browse-avatar" aria-hidden="true">{{ card.name|first }}</span>
+            <span class="browse-row-data">
+              <span class="browse-row-identity">
+                <strong>{{ card.name }}</strong>
+                {% if card.role %}<span class="browse-row-role">{{ card.role }}</span>{% endif %}
+              </span>
+              {% if card.company or card.department %}
+                <span class="browse-row-company">
+                  {% if card.company %}<span>{{ card.company }}</span>{% endif %}
+                  {% if card.department %}<span class="browse-row-department">{{ card.department }}</span>{% endif %}
+                </span>
+              {% endif %}
+              {% if card.tag %}<span class="tag browse-row-tag">{{ card.tag }}</span>{% endif %}
+            </span>
+            <span class="ui-icon ui-icon--chevron browse-row-chevron" aria-hidden="true"></span>
+          </a>
+          {% include "cards/favorite_button.html" with next_url=request.get_full_path %}
+        </li>
+      {% endfor %}
+    </ul>
+    {% if page.has_other_pages %}
+      <nav class="pagination" aria-label="ページ">
+        {% if page.has_previous %}<a class="button" href="{% querystring page=page.previous_page_number %}">前のページ</a>{% endif %}
+        <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a class="button" href="{% querystring page=page.next_page_number %}">次のページ</a>{% endif %}
+      </nav>
     {% endif %}
-  </section>
-{% endif %}
-<div class="mobile-create"><a class="button primary" href="{{ create_url }}?next={{ request.get_full_path|urlencode:"" }}">＋ 名刺を登録</a></div>
+  {% else %}
+    <section class="browse-empty">
+      {% if q or tag_filter %}
+        <h2>条件に合う名刺がありません</h2>
+        <a class="button" href="{{ list_url }}{% if favorite_filter %}?favorite=1{% endif %}">検索条件をクリア</a>
+      {% elif favorite_filter %}
+        <h2>お気に入りの名刺はありません</h2>
+      {% else %}
+        <h2>登録された名刺はありません</h2>
+      {% endif %}
+    </section>
+  {% endif %}
+</section>
 {% endblock %}
