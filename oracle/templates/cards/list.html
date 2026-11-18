@@ -7,7 +7,7 @@
   <h1>{% if favorite_filter %}お気に入り{% else %}すべての名刺{% endif %}</h1>
   <a class="button primary desktop-add" href="{{ create_url }}?next={{ request.get_full_path|urlencode:"" }}">＋ 名刺を登録</a>
 </header>
-<form class="toolbar" action="{{ list_url }}" method="get">
+<form class="toolbar" id="card-filter" action="{{ list_url }}" method="get">
   {% if favorite_filter %}<input type="hidden" name="favorite" value="1">{% endif %}
   <label class="search-field">
     <span class="sr-only">名前・会社・メモで検索</span><span aria-hidden="true">⌕</span>

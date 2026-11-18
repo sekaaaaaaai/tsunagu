@@ -106,6 +106,38 @@ input, textarea, select { caret-color: var(--green); }
 }
 @media (pointer: coarse) { .theme-control select { min-height: 44px; font-size: 16px; } }
 
+.pull-refresh-enabled { overscroll-behavior-y: contain; }
+.pull-to-refresh {
+  position: fixed;
+  z-index: 10;
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translate(-50%, var(--pull-offset, 0px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--paper);
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 2px 12px var(--action-shadow);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.pull-refresh-icon {
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pull-to-refresh.refreshing .pull-refresh-icon { animation: spin .7s linear infinite; }
+}
+
 /* Compact registration, durable draft status, and list ordering. */
 .sort-filter { width: 168px; flex-shrink: 0; }
 .sort-filter select { min-height: 47px; }

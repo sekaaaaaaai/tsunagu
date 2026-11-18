@@ -16,8 +16,17 @@
   <link rel="stylesheet" href="{% static 'tsunagu/style.css' %}">
   {% block page_scripts %}{% endblock %}
   <script src="{% static 'tsunagu/ui.js' %}" defer></script>
+  {% if pull_to_refresh %}
+    <script src="{% static 'tsunagu/pull-to-refresh.js' %}" defer></script>
+  {% endif %}
 </head>
 <body>
+{% if pull_to_refresh %}
+  <div class="pull-to-refresh" id="pull-to-refresh" role="status" hidden>
+    <span class="pull-refresh-icon" aria-hidden="true"></span>
+    <span data-refresh-label>引っ張って更新</span>
+  </div>
+{% endif %}
 {% url 'card-list' as list_url %}
 <div class="app-shell{% if not user.is_authenticated %} auth-shell{% endif %}">
   {% if user.is_authenticated %}

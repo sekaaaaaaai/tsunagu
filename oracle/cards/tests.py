@@ -132,5 +132,23 @@ class CardsTest(TestCase):
     def test_password_change_render(self):
         self.assertEqual(self.client.get(reverse("password-change")).status_code, 200)
 
+    def test_pull_to_refresh_only_on_browsing_pages(self):
+        card = Card.objects.create(owner=self.owner, name="見本", favorite=True)
+        for url in (
+            reverse("card-list"),
+            reverse("card-list", query={"favorite": "1", "q": "見本"}),
+            reverse("card-detail", args=[card.pk]),
+        ):
+            response = self.client.get(url)
+            self.assertContains(response, 'id="pull-to-refresh"')
+            self.assertContains(response, "pull-to-refresh.js")
+        for url in (
+            reverse("card-create"),
+            reverse("card-edit", args=[card.pk]),
+            reverse("card-delete", args=[card.pk]),
+            reverse("password-change"),
+        ):
+            self.assertNotContains(self.client.get(url), 'id="pull-to-refresh"')
+
     def test_wsgi_entrypoint(self):
         self.assertTrue(callable(get_internal_wsgi_application()))

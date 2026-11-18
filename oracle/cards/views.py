@@ -85,6 +85,7 @@ def card_list(request):
         request,
         "cards/list.html",
         {
+            "pull_to_refresh": True,
             "cards": page.object_list,
             "page": page,
             "q": q,
@@ -105,6 +106,7 @@ def card_detail(request, pk):
         request,
         "cards/card.html",
         {
+            "pull_to_refresh": True,
             "card": card,
             "delete_form": VersionForm(initial={"version": card.version}),
             "return_url": return_url(request),
