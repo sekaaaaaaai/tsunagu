@@ -1,5 +1,12 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{% if card %}名刺を編集{% else %}新しい名刺を登録{% endif %}{% endblock %}
+{% block page_scripts %}
+{% if can_analyze and not card and not form.is_bound %}
+  <script src="{% static 'tsunagu/card-detection.js' %}" defer></script>
+  <script src="{% static 'tsunagu/card-camera.js' %}" defer></script>
+{% endif %}
+{% endblock %}
 {% block content %}
 {% url 'card-list' as list_url %}
 {% with back_url=return_url|default:list_url %}
@@ -7,7 +14,6 @@
 <header class="page-header">
   <div>
     <h1>{% if card %}名刺を編集{% else %}新しい名刺を登録{% endif %}</h1>
-    <p class="muted intro">氏名だけで登録できます。</p>
   </div>
 </header>
 <form method="post" enctype="multipart/form-data" autocomplete="off" id="card-form"
@@ -37,6 +43,26 @@
       {% if duplicates_with_photo %}<p>添付した写真は、保存する前に選び直してください。</p>{% endif %}
     </div>
   {% endif %}
+  {% if can_analyze and not card and not form.is_bound %}
+    <section class="card-camera" data-card-camera hidden aria-label="カメラで名刺を読み取る">
+      <div class="card-camera-preview" data-camera-preview hidden>
+        <video playsinline muted autoplay aria-label="カメラのプレビュー"></video>
+        <div class="card-camera-guide" data-camera-guide aria-hidden="true"></div>
+      </div>
+      <p role="status" data-camera-status></p>
+      <p class="muted small">撮影した写真をOpenAIに送信して読み取ります。</p>
+      <div class="card-camera-actions">
+        <button type="button" class="button" data-camera-manual>手入力する</button>
+        <button type="button" class="button" data-camera-retry hidden>カメラを起動</button>
+        <button type="button" class="button" data-camera-capture hidden>撮影して読み取る</button>
+      </div>
+    </section>
+  {% endif %}
+  <div data-card-entry>
+  {% if can_analyze and not card and not form.is_bound %}
+    <button type="button" class="button card-camera-open" data-camera-open hidden>カメラで読み取る</button>
+  {% endif %}
+  <p class="muted intro">氏名だけで登録できます。</p>
   <div class="form-quick-layout">
     <div class="quick-fields">
       {% include "cards/field.html" with field=form.name %}
@@ -84,6 +110,7 @@
     <button class="button primary" type="submit" name="save_action" value="save">{% if card %}変更を保存{% else %}名刺を登録{% endif %}</button>
     <button class="button" type="submit" name="save_action" value="next">保存して次を登録</button>
     <a class="text-button" href="{{ back_url }}" data-save-draft>一覧へ戻る</a>
+  </div>
   </div>
 </form>
 {% endwith %}

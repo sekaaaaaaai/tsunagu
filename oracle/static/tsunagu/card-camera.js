@@ -1,0 +1,223 @@
+"use strict";
+
+window.attachTsunaguCamera = function attachCamera(form, useCapturedPhoto, draftReady) {
+  const panel = form.querySelector("[data-card-camera]");
+  if (!panel || !navigator.mediaDevices?.getUserMedia || typeof DataTransfer !== "function"
+    || !window.tsunaguCardDetection) return;
+
+  const entry = form.querySelector("[data-card-entry]");
+  const offer = form.querySelector("[data-draft-offer]");
+  const open = form.querySelector("[data-camera-open]");
+  const manual = panel.querySelector("[data-camera-manual]");
+  const retry = panel.querySelector("[data-camera-retry]");
+  const shutter = panel.querySelector("[data-camera-capture]");
+  const status = panel.querySelector("[data-camera-status]");
+  const preview = panel.querySelector("[data-camera-preview]");
+  const guide = panel.querySelector("[data-camera-guide]");
+  const video = panel.querySelector("video");
+  const sample = document.createElement("canvas");
+  const sampleContext = sample.getContext("2d", { willReadFrequently: true });
+  if (!sampleContext) return;
+
+  let stream;
+  let timer;
+  let attempt = 0;
+  let capturing = false;
+
+  function stop() {
+    attempt++;
+    clearInterval(timer);
+    stream?.getTracks().forEach((track) => track.stop());
+    stream = null;
+    video.srcObject = null;
+    capturing = false;
+    preview.hidden = true;
+    shutter.hidden = true;
+    guide.removeAttribute("data-aligned");
+  }
+
+  function showEntry() {
+    stop();
+    panel.hidden = true;
+    entry.hidden = false;
+  }
+
+  function showRetry(message) {
+    stop();
+    status.textContent = message;
+    retry.hidden = false;
+  }
+
+  function geometry() {
+    const view = video.getBoundingClientRect();
+    const frame = guide.getBoundingClientRect();
+    if (!view.width || !view.height || !video.videoWidth || !video.videoHeight) return null;
+    const scale = Math.max(view.width / video.videoWidth, view.height / video.videoHeight);
+    const width = view.width / scale;
+    const height = view.height / scale;
+    return {
+      source: {
+        x: (video.videoWidth - width) / 2,
+        y: (video.videoHeight - height) / 2,
+        width,
+        height,
+      },
+      frame: {
+        x: (frame.left - view.left) / view.width,
+        y: (frame.top - view.top) / view.height,
+        width: frame.width / view.width,
+        height: frame.height / view.height,
+      },
+    };
+  }
+
+  async function capture({ source }, box) {
+    if (capturing || !stream) return;
+    capturing = true;
+    shutter.disabled = true;
+    const current = attempt;
+    const x = Math.max(0, box.x - box.width * 0.04);
+    const y = Math.max(0, box.y - box.height * 0.04);
+    const width = Math.min(1 - x, box.width * 1.08) * source.width;
+    const height = Math.min(1 - y, box.height * 1.08) * source.height;
+    try {
+      const canvas = document.createElement("canvas");
+      const scale = Math.min(1, 1600 / Math.max(width, height));
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      canvas.getContext("2d").drawImage(video, source.x + x * source.width, source.y + y * source.height,
+        width, height, 0, 0, canvas.width, canvas.height);
+      const image = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+      if (current !== attempt) return;
+      if (!image) throw new Error("Camera snapshot unavailable");
+      await useCapturedPhoto(new File([image], "card-camera.jpg", { type: "image/jpeg" }));
+      if (current === attempt) showEntry();
+    } catch {
+      if (current === attempt) showRetry("写真を撮影できませんでした。もう一度お試しください。");
+    }
+  }
+
+  function watch() {
+    let latest;
+    let previousPixels;
+    let steadySince;
+    let lastTime = -1;
+    let lastSeen = 0;
+    timer = setInterval(() => {
+      if (capturing || document.hidden || video.readyState < 2 || video.currentTime === lastTime) return;
+      lastTime = video.currentTime;
+      const layout = geometry();
+      if (!layout) return;
+      const { source, frame } = layout;
+      const scale = Math.min(1, 260 / Math.max(source.width, source.height));
+      const width = Math.max(1, Math.round(source.width * scale));
+      const height = Math.max(1, Math.round(source.height * scale));
+      if (sample.width !== width || sample.height !== height) {
+        sample.width = width;
+        sample.height = height;
+        previousPixels = null;
+      }
+      try {
+        sampleContext.drawImage(video, source.x, source.y, source.width, source.height,
+          0, 0, sample.width, sample.height);
+        const data = sampleContext.getImageData(0, 0, sample.width, sample.height);
+        const box = window.tsunaguCardDetection.detectCard(data, {
+          x: frame.x * sample.width, y: frame.y * sample.height,
+          width: frame.width * sample.width, height: frame.height * sample.height,
+        });
+        const now = performance.now();
+        const candidate = box && {
+          x: box.x / sample.width, y: box.y / sample.height,
+          width: box.width / sample.width, height: box.height / sample.height,
+        };
+        guide.toggleAttribute("data-aligned", Boolean(candidate));
+        const message = candidate ? "そのまま動かさずにお待ちください。" : "名刺を枠に合わせてください。";
+        if (status.textContent !== message) status.textContent = message;
+        if (!candidate || !latest || now - lastSeen > 350 || imageMoved(previousPixels, data.data)
+          || Object.keys(candidate).some((key) => Math.abs(candidate[key] - latest[key]) > 0.02)) {
+          steadySince = now;
+          latest = candidate;
+        }
+        previousPixels = data.data;
+        lastSeen = now;
+        if (candidate && now - steadySince >= 650) void capture(layout, candidate);
+      } catch {
+        showRetry("カメラの映像を読み取れませんでした。");
+      }
+    }, 145);
+  }
+
+  async function start() {
+    stop();
+    if (!offer.hidden) return;
+    panel.hidden = false;
+    entry.hidden = true;
+    retry.hidden = true;
+    status.textContent = "カメラを起動しています…";
+    const current = attempt;
+    try {
+      const camera = await navigator.mediaDevices.getUserMedia({
+        audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 } },
+      });
+      if (current !== attempt || document.hidden) {
+        camera.getTracks().forEach((track) => track.stop());
+        if (current === attempt) showRetry("カメラを再開できます。");
+        return;
+      }
+      stream = camera;
+      camera.getVideoTracks()[0]?.addEventListener("ended", () => {
+        if (current === attempt) showRetry("カメラが停止しました。");
+      });
+      preview.hidden = false;
+      video.srcObject = camera;
+      await video.play();
+      if (current !== attempt) return;
+      status.textContent = "名刺を枠に合わせてください。";
+      shutter.disabled = false;
+      shutter.hidden = false;
+      watch();
+    } catch {
+      if (current === attempt) showRetry("カメラを起動できませんでした。ブラウザのカメラの許可を確認してください。");
+    }
+  }
+
+  shutter.addEventListener("click", () => {
+    const layout = geometry();
+    if (layout && video.readyState >= 2) void capture(layout, layout.frame);
+  });
+  open.addEventListener("click", start);
+  retry.addEventListener("click", start);
+  manual.addEventListener("click", () => {
+    showEntry();
+    form.elements.namedItem("name").focus();
+  });
+  form.addEventListener("submit", stop);
+  window.addEventListener("pagehide", () => {
+    if (!panel.hidden) showRetry("カメラを再開できます。");
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && stream) showRetry("カメラを再開できます。");
+  });
+
+  const initialAttempt = attempt;
+  open.hidden = false;
+  panel.hidden = false;
+  entry.hidden = true;
+  status.textContent = "下書きを確認しています…";
+  draftReady.then((ready) => {
+    if (attempt !== initialAttempt) return;
+    if (ready && !document.hidden) void start();
+    else showEntry();
+  });
+};
+
+function imageMoved(previous, current) {
+  if (!previous || previous.length !== current.length) return true;
+  let changed = 0;
+  let compared = 0;
+  for (let index = 0; index < current.length; index += 124) {
+    if (Math.abs(current[index + 1] - previous[index + 1]) > 25) changed++;
+    compared++;
+  }
+  return changed / compared > 0.12;
+}

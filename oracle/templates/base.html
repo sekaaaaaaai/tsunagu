@@ -14,6 +14,7 @@
   <link rel="manifest" href="{% url 'manifest' %}">
   <script src="{% static 'tsunagu/theme-init.js' %}"></script>
   <link rel="stylesheet" href="{% static 'tsunagu/style.css' %}">
+  {% block page_scripts %}{% endblock %}
   <script src="{% static 'tsunagu/ui.js' %}" defer></script>
 </head>
 <body>

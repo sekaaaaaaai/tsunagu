@@ -41,8 +41,9 @@ if (cardForm) {
     const details = event.target.closest("details");
     if (details) details.open = true;
   }, true);
-  attachPhotoPicker(cardForm);
-  attachDraft(cardForm, updateNote);
+  const useCapturedPhoto = attachPhotoPicker(cardForm);
+  const draftReady = attachDraft(cardForm, updateNote);
+  window.attachTsunaguCamera?.(cardForm, useCapturedPhoto, draftReady);
 }
 
 function attachPhotoPicker(form) {
@@ -75,7 +76,7 @@ function attachPhotoPicker(form) {
     showStatus("");
     input.focus();
   });
-  input.addEventListener("change", async () => {
+  async function preparePhoto(analyze = false) {
     const current = ++generation;
     clearPreview();
     showStatus("");
@@ -92,7 +93,7 @@ function attachPhotoPicker(form) {
     buttons.forEach((button) => { button.disabled = true; });
     showStatus("写真を準備しています…");
     try {
-      const photo = await resizedPhoto(source, maxSize);
+      const photo = analyze ? source : await resizedPhoto(source, maxSize);
       if (current !== generation) return;
       if (photo !== source && typeof DataTransfer === "function") {
         const files = new DataTransfer();
@@ -110,7 +111,7 @@ function attachPhotoPicker(form) {
       preview.hidden = false;
       clear.hidden = false;
       if (existing) existing.hidden = true;
-      setAnalysisPhoto?.(selected);
+      setAnalysisPhoto?.(selected, analyze);
       showStatus("");
     } catch {
       if (current !== generation) return;
@@ -119,7 +120,14 @@ function attachPhotoPicker(form) {
     } finally {
       if (current === generation) buttons.forEach((button) => { button.disabled = false; });
     }
-  });
+  }
+  input.addEventListener("change", () => { void preparePhoto(); });
+  return (photo) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(photo);
+    input.files = transfer.files;
+    return preparePhoto(true);
+  };
 }
 
 function attachPhotoAnalysis(form) {
@@ -157,7 +165,7 @@ function attachPhotoAnalysis(form) {
   form.querySelector("[data-draft-restore]").addEventListener("click", cancel);
   form.querySelector("[data-draft-discard]").addEventListener("click", cancel);
 
-  button.addEventListener("click", async () => {
+  async function analyzePhoto() {
     if (!photo || active) return;
     if (!offer.hidden) {
       showStatus(handleDraft, true);
@@ -216,12 +224,14 @@ function attachPhotoAnalysis(form) {
         button.disabled = false;
       }
     }
-  });
+  }
+  button.addEventListener("click", analyzePhoto);
 
-  return (file) => {
+  return (file, analyze = false) => {
     cancel();
     photo = file;
     controls.hidden = !file;
+    if (file && analyze) void analyzePhoto();
   };
 }
 
@@ -420,14 +430,18 @@ function attachDraft(form, updateNote) {
     if (!submitting && ready && !writing) void flush(true);
   });
 
-  request("GET").then(({ draft }) => {
+  return request("GET").then(({ draft }) => {
     if (draft && (form.dataset.bound !== "true" || String(draft.version) !== versionInput.value)) {
       propose(draft);
-      return;
+      return false;
     }
     setVersion(draft ? draft.version : 0);
     ready = true;
     showStatus("入力した文字を自動で下書きに保存します。");
     queue();
-  }).catch(() => showStatus("下書きを読み込めませんでした。", true));
+    return true;
+  }).catch(() => {
+    showStatus("下書きを読み込めませんでした。", true);
+    return false;
+  });
 }
