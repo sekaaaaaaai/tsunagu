@@ -110,8 +110,11 @@
       <p class="entry-photo-status small" role="status" data-photo-status hidden></p>
       {% if can_analyze %}
         <div class="photo-analysis" data-photo-analysis="{% url 'card-analyze' %}" hidden>
-          <button class="button" type="button" data-photo-read aria-describedby="photo-analysis-hint">写真から読み取る</button>
-          <p class="muted small" id="photo-analysis-hint">読み取り時に写真をOpenAIへ送信し、空欄に候補を入力します。</p>
+          <div class="entry-photo-actions">
+            <button class="button" type="button" data-photo-read aria-describedby="photo-analysis-hint">写真から読み取る</button>
+            <button class="button" type="button" data-photo-enhance="{% url 'card-enhance' %}" aria-describedby="photo-analysis-hint" hidden>AIで画像を補正</button>
+          </div>
+          <p class="muted small" id="photo-analysis-hint">読み取り・AI補正には写真をOpenAIへ送信します。</p>
           <p class="photo-analysis-status small" role="status" data-photo-analysis-status></p>
         </div>
       {% endif %}

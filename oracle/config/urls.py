@@ -15,6 +15,7 @@ urlpatterns = [
     path("accounts/logout/", auth.LogoutView.as_view(), name="logout"),
     path("cards/new/", views.card_form, name="card-create"),
     path("cards/analyze/", views.card_analyze, name="card-analyze"),
+    path("cards/enhance/", views.card_enhance, name="card-enhance"),
     path("cards/<uuid:pk>/", views.card_detail, name="card-detail"),
     path("cards/<uuid:pk>/edit/", views.card_form, name="card-edit"),
     path("cards/<uuid:pk>/delete/", views.card_delete, name="card-delete"),

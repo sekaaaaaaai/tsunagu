@@ -76,13 +76,14 @@ window.attachTsunaguCamera = function attachCamera(form, useCapturedPhoto, draft
     shutter.disabled = true;
     status.textContent = "写真を補正しています…";
     const current = attempt;
-    const x = Math.max(0, box.x - box.width * 0.04);
-    const y = Math.max(0, box.y - box.height * 0.04);
-    const width = Math.min(1 - x, box.width * 1.08) * source.width;
-    const height = Math.min(1 - y, box.height * 1.08) * source.height;
+    const padding = box.corners ? 0.08 : 0.04;
+    const x = Math.max(0, box.x - box.width * padding);
+    const y = Math.max(0, box.y - box.height * padding);
+    const width = (Math.min(1, box.x + box.width * (1 + padding)) - x) * source.width;
+    const height = (Math.min(1, box.y + box.height * (1 + padding)) - y) * source.height;
     try {
       const canvas = document.createElement("canvas");
-      const scale = Math.min(1, 1600 / Math.max(width, height));
+      const scale = Math.min(1, 2048 / Math.max(width, height));
       canvas.width = Math.max(1, Math.round(width * scale));
       canvas.height = Math.max(1, Math.round(height * scale));
       canvas.getContext("2d").drawImage(video, source.x + x * source.width, source.y + y * source.height,
@@ -95,7 +96,7 @@ window.attachTsunaguCamera = function attachCamera(form, useCapturedPhoto, draft
       const image = await new Promise((resolve) => corrected.toBlob(resolve, "image/jpeg", 0.9));
       if (current !== attempt) return;
       if (!image) throw new Error("Camera snapshot unavailable");
-      await useCapturedPhoto(new File([image], "card-camera.jpg", { type: "image/jpeg" }));
+      await useCapturedPhoto(new File([image], "card-camera.jpg", { type: "image/jpeg" }), canvas, corners);
       if (current === attempt) showEntry();
     } catch {
       if (current === attempt) showRetry("写真を撮影できませんでした。もう一度お試しください。");

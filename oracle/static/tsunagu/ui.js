@@ -64,11 +64,25 @@ function attachPhotoPicker(form) {
   const existing = form.querySelector("[data-photo-existing]");
   const clear = form.querySelector("[data-photo-clear]");
   const status = form.querySelector("[data-photo-status]");
+  const enhance = form.querySelector("[data-photo-enhance]");
   const buttons = [...form.querySelectorAll("button[type=submit]")];
   const setAnalysisPhoto = attachPhotoAnalysis(form);
+  const canReplaceFile = typeof DataTransfer === "function";
   let generation = 0;
   let url;
+  let prepared;
+  let enhancement;
+  let enhanced = false;
   function clearPreview() {
+    enhancement?.abort();
+    enhancement = null;
+    prepared = null;
+    enhanced = false;
+    if (enhance) {
+      enhance.hidden = true;
+      enhance.disabled = false;
+      enhance.textContent = "AIで画像を補正";
+    }
     if (url) URL.revokeObjectURL(url);
     url = null;
     preview.hidden = true;
@@ -81,65 +95,130 @@ function attachPhotoPicker(form) {
     status.textContent = text;
     status.hidden = !text;
   }
+  function setBusy(busy) {
+    buttons.forEach((button) => { button.disabled = busy; });
+  }
+  function showPhoto(photo, analyze = false) {
+    if (canReplaceFile && photo !== input.files[0]) {
+      const files = new DataTransfer();
+      files.items.add(photo);
+      input.files = files.files;
+    }
+    if (url) URL.revokeObjectURL(url);
+    url = URL.createObjectURL(photo);
+    preview.src = url;
+    preview.hidden = false;
+    clear.hidden = false;
+    if (existing) existing.hidden = true;
+    setAnalysisPhoto?.(photo, analyze);
+  }
   clear.addEventListener("click", () => {
     generation++;
     input.value = "";
     clearPreview();
     showStatus("");
+    setBusy(false);
     input.focus();
   });
-  async function preparePhoto(analyze = false) {
+  async function preparePhoto(capture) {
     const current = ++generation;
     clearPreview();
     showStatus("");
-    buttons.forEach((button) => { button.disabled = false; });
-    const source = input.files[0];
+    setBusy(false);
+    const source = capture?.photo ?? input.files[0];
     if (!source) return;
-    const maxSize = 3 * 1024 * 1024;
     if (!["image/jpeg", "image/png", "image/webp"].includes(source.type) || source.size > 20 * 1024 * 1024) {
       showStatus("JPEG・PNG・WebPの20MB以下の写真を選んでください。");
       input.value = "";
       return;
     }
 
-    buttons.forEach((button) => { button.disabled = true; });
-    showStatus(analyze ? "写真を準備しています…" : "写真を補正しています…");
+    setBusy(true);
+    showStatus("写真を補正しています…");
     try {
-      const photo = analyze ? source : await prepareSelectedPhoto(source, maxSize);
+      const result = capture ?? (canReplaceFile ? await prepareSelectedPhoto(source) : { photo: source });
       if (current !== generation) return;
-      if (photo !== source && typeof DataTransfer === "function") {
-        const files = new DataTransfer();
-        files.items.add(photo);
-        input.files = files.files;
-      }
-      const selected = input.files[0];
-      if (selected.size > maxSize) {
+      if (result.photo.size > maxPhotoBytes) {
         input.value = "";
         showStatus("写真を3MB以下に縮小してから選んでください。");
         return;
       }
-      url = URL.createObjectURL(selected);
-      preview.src = url;
-      preview.hidden = false;
-      clear.hidden = false;
-      if (existing) existing.hidden = true;
-      setAnalysisPhoto?.(selected, analyze);
+      showPhoto(result.photo, Boolean(capture));
+      if (enhance && result.sourceCanvas && window.tsunaguCardPhoto) {
+        prepared = result;
+        enhance.hidden = false;
+      }
       showStatus("");
     } catch {
       if (current !== generation) return;
       input.value = "";
       showStatus("写真を読み込めませんでした。別の画像を選んでください。");
     } finally {
-      if (current === generation) buttons.forEach((button) => { button.disabled = false; });
+      if (current === generation) setBusy(false);
     }
   }
+
+  enhance?.addEventListener("click", async () => {
+    if (!prepared || enhancement) return;
+    if (enhanced) {
+      showPhoto(prepared.photo);
+      enhanced = false;
+      enhance.textContent = "AIで画像を補正";
+      showStatus("自動補正に戻しました。");
+      return;
+    }
+
+    const { sourceCanvas, corners } = prepared;
+    const request = new AbortController();
+    enhancement = request;
+    enhance.disabled = true;
+    setBusy(true);
+    showStatus("AIで写真を補正しています…");
+    try {
+      const body = new FormData();
+      body.set("image", await encodeCardPhoto(sourceCanvas));
+      if (enhancement !== request) return;
+      const response = await fetch(enhance.dataset.photoEnhance, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "X-CSRFToken": form.elements.namedItem("csrfmiddlewaretoken").value },
+        body,
+        signal: request.signal,
+      });
+      const adjustments = await response.json().catch(() => null);
+      if (enhancement !== request) return;
+      if (!response.ok || !adjustments) {
+        showStatus(adjustments?.error || "AIで写真を補正できませんでした。");
+        return;
+      }
+      if (!adjustments.corners && !adjustments.brightness && !adjustments.contrast && !adjustments.sharpness) {
+        showStatus("AIで追加できる補正はありませんでした。");
+        return;
+      }
+      const refinedCorners = adjustments.corners?.map(({ x, y }) => ({
+        x: x * sourceCanvas.width,
+        y: y * sourceCanvas.height,
+      }));
+      const corrected = window.tsunaguCardPhoto.process(sourceCanvas, refinedCorners ?? corners, adjustments);
+      const photo = await encodeCardPhoto(corrected);
+      if (enhancement !== request) return;
+      showPhoto(photo);
+      enhanced = true;
+      enhance.textContent = "自動補正に戻す";
+      showStatus("AI補正を適用しました。");
+    } catch {
+      if (enhancement === request) showStatus("AIで写真を補正できませんでした。");
+    } finally {
+      if (enhancement === request) {
+        enhancement = null;
+        enhance.disabled = false;
+        setBusy(false);
+      }
+    }
+  });
+  window.addEventListener("pagehide", () => enhancement?.abort());
   input.addEventListener("change", () => { void preparePhoto(); });
-  return (photo) => {
-    const transfer = new DataTransfer();
-    transfer.items.add(photo);
-    input.files = transfer.files;
-    return preparePhoto(true);
-  };
+  return (photo, sourceCanvas, corners) => preparePhoto({ photo, sourceCanvas, corners });
 }
 
 function attachPhotoAnalysis(form) {
@@ -247,7 +326,19 @@ function attachPhotoAnalysis(form) {
   };
 }
 
-async function prepareSelectedPhoto(source, maxSize) {
+const maxPhotoBytes = 3 * 1024 * 1024;
+
+async function encodeCardPhoto(canvas) {
+  for (const quality of [0.9, 0.8, 0.64]) {
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    if (blob && blob.size <= maxPhotoBytes) {
+      return new File([blob], "card.jpg", { type: "image/jpeg" });
+    }
+  }
+  throw new Error("Card photo could not be encoded");
+}
+
+async function prepareSelectedPhoto(source) {
   const sourceUrl = URL.createObjectURL(source);
   try {
     const image = new Image();
@@ -255,7 +346,7 @@ async function prepareSelectedPhoto(source, maxSize) {
     await image.decode();
     const largest = Math.max(image.naturalWidth, image.naturalHeight);
 
-    const scale = Math.min(1, 1600 / largest);
+    const scale = Math.min(1, 2048 / largest);
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -263,18 +354,15 @@ async function prepareSelectedPhoto(source, maxSize) {
     context.fillStyle = "#ffffff";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const corrected = enhanceSelectedPhoto(canvas);
-    const blob = await new Promise((resolve) => corrected.toBlob(resolve, "image/jpeg", 0.9));
-    if (!blob || (blob.size > maxSize && source.size <= maxSize)) return source;
-    return new File([blob], "card.jpg", { type: "image/jpeg" });
+    const corners = findPhotoCorners(canvas);
+    const corrected = window.tsunaguCardPhoto?.process(canvas, corners) ?? canvas;
+    return { photo: await encodeCardPhoto(corrected), sourceCanvas: canvas, corners };
   } finally {
     URL.revokeObjectURL(sourceUrl);
   }
 }
 
-function enhanceSelectedPhoto(canvas) {
-  const processor = window.tsunaguCardPhoto;
-  if (!processor) return canvas;
+function findPhotoCorners(canvas) {
   try {
     const scale = Math.min(1, 360 / Math.max(canvas.width, canvas.height));
     const sample = document.createElement("canvas");
@@ -284,13 +372,12 @@ function enhanceSelectedPhoto(canvas) {
     context.drawImage(canvas, 0, 0, sample.width, sample.height);
     const pixels = context.getImageData(0, 0, sample.width, sample.height);
     const card = window.tsunaguCardDetection?.detectPhoto(pixels);
-    const corners = card?.corners.map(({ x, y }) => ({
+    return card?.corners.map(({ x, y }) => ({
       x: x * canvas.width / sample.width,
       y: y * canvas.height / sample.height,
     }));
-    return processor.process(canvas, corners);
   } catch {
-    return canvas;
+    return undefined;
   }
 }
 

@@ -25,7 +25,7 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 
 from .forms import CardForm, VersionForm
 from .models import FIELDS, MAX_CARDS, Card, Draft, normalize
-from .openai_card import CardAnalysisUnavailable, read_card_with_openai
+from .openai_card import CardAnalysisUnavailable, enhance_card_with_openai, read_card_with_openai
 
 logger = logging.getLogger(__name__)
 CONFLICT = "別の画面で更新されています。最新の内容を確認してください。"
@@ -212,6 +212,15 @@ def card_form(request, pk=None):
 
 @require_POST
 def card_analyze(request):
+    return _card_photo_analysis(request, read_card_with_openai, result_key="fields")
+
+
+@require_POST
+def card_enhance(request):
+    return _card_photo_analysis(request, enhance_card_with_openai)
+
+
+def _card_photo_analysis(request, analyze, *, result_key=None):
     if not request.user.is_authenticated:
         return JsonResponse({"error": "ログインしてください。"}, status=401)
     if not settings.OPENAI_CARD_API_KEY_FILE:
@@ -220,12 +229,12 @@ def card_analyze(request):
     if len(images) != 1:
         return JsonResponse({"error": "名刺の写真を1枚選んでください。"}, status=400)
     try:
-        fields = read_card_with_openai(images[0])
+        result = analyze(images[0])
     except ValidationError as exc:
         return JsonResponse({"error": exc.messages[0]}, status=400)
     except CardAnalysisUnavailable as exc:
         return JsonResponse({"error": str(exc)}, status=503)
-    return JsonResponse({"fields": fields})
+    return JsonResponse({result_key: result} if result_key else result)
 
 
 @login_required
