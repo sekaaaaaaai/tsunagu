@@ -173,7 +173,7 @@ window.attachTsunaguCamera = function attachCamera(form, useCapturedPhoto, draft
   }
 
   async function start() {
-    if (!offer.hidden) return;
+    if (!offer.hidden || document.hidden) return;
     stop();
     if (!panel.open) panel.showModal();
     retry.hidden = true;
@@ -215,6 +215,7 @@ window.attachTsunaguCamera = function attachCamera(form, useCapturedPhoto, draft
     }
   });
   open.addEventListener("click", start);
+  form.addEventListener("tsunagu:draft-discarded", start);
   close.addEventListener("click", showEntry);
   retry.addEventListener("click", start);
   manual.addEventListener("click", () => {

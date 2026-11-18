@@ -425,6 +425,7 @@ function attachDraft(form, updateNote) {
       ready = true;
       showStatus("下書きを破棄しました。");
       queue();
+      if (!submitting) form.dispatchEvent(new Event("tsunagu:draft-discarded"));
     } catch {
       showStatus("下書きを破棄できませんでした。", true);
     } finally {
