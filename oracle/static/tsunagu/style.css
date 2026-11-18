@@ -111,16 +111,121 @@ input, textarea, select { caret-color: var(--green); }
 .sort-filter select { min-height: 47px; }
 .form-quick-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 30px; align-items: start; }
 .quick-fields { display: grid; gap: 20px; }
-.card-camera { display: grid; gap: 12px; width: min(100%, 600px); }
-.card-camera-preview { position: relative; overflow: hidden; aspect-ratio: 4 / 3; border-radius: 12px; background: #161a18; }
-.card-camera-preview video { display: block; width: 100%; height: 100%; object-fit: cover; }
-.card-camera-guide {
-  position: absolute; top: 50%; left: 50%; width: 78%; aspect-ratio: 1.65;
-  border: 2px solid #fff; border-radius: 8px; transform: translate(-50%, -50%);
-  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 40%); pointer-events: none;
+.card-camera {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 0;
+  color: #fff;
+  background: #101512;
+  color-scheme: dark;
 }
-.card-camera-guide[data-aligned] { border-color: #7ceaab; }
-.card-camera-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.card-camera[open] { display: grid; grid-template-rows: auto 1fr auto; }
+.card-camera::backdrop { background: #101512; }
+:root:has(.card-camera[open]) { overflow: hidden; }
+.card-camera-preview { position: absolute; inset: 0; overflow: hidden; }
+.card-camera-preview video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.card-camera-guide {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  width: min(82%, 680px, 70vh);
+  width: min(82%, 680px, 70dvh);
+  aspect-ratio: 1.65;
+  border: 2px solid #fff;
+  border-radius: 10px;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 44%);
+  pointer-events: none;
+}
+.card-camera-guide[data-aligned] { border-color: #7ceaab; border-width: 3px; }
+.card-camera-header,
+.card-camera-footer {
+  position: relative;
+  padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+}
+.card-camera-header {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-bottom: 16px;
+  background: linear-gradient(#000c, transparent);
+}
+.card-camera-header h2 { text-align: center; text-shadow: 0 1px 3px #000; }
+.card-camera-back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #ffffff4d;
+  border-radius: 50%;
+  background: #141916d9;
+}
+.card-camera-back span { margin-top: -3px; font-size: 32px; line-height: 1; }
+.card-camera-footer {
+  grid-row: 3;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  padding-top: 24px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, #000d 45%, #000e);
+  text-align: center;
+}
+.card-camera .card-camera-status { margin: 0; font-size: 15px; font-weight: 600; }
+.card-camera .card-camera-note { margin: 2px 0 0; font-size: 11px; color: #e1e9e2; }
+.card-camera-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.card-camera-actions:has(.card-camera-shutter:not([hidden])) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  width: min(100%, 440px);
+}
+.card-camera-actions:has(.card-camera-shutter:not([hidden])) [data-camera-manual] { justify-self: end; }
+.card-camera-actions .button {
+  padding-inline: 12px;
+  border-color: #ffffff59;
+  border-radius: 100px;
+  background: #141916eb;
+  color: #fff;
+}
+.card-camera-shutter {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  padding: 5px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #141916eb;
+}
+.card-camera-shutter::before { content: ""; width: 100%; aspect-ratio: 1; border-radius: 50%; background: #fff; }
+.card-camera button:focus-visible { outline-color: #7ceaab; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .card-camera-guide { top: 48%; width: min(58%, 680px, 66vh); width: min(58%, 680px, 66dvh); }
+  .card-camera-header { padding-bottom: 6px; }
+  .card-camera-footer {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    justify-items: start;
+    gap: 12px;
+    padding-top: 12px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    text-align: left;
+  }
+  .card-camera-shutter { width: 48px; height: 48px; padding: 4px; }
+  .card-camera-actions:has(.card-camera-shutter:not([hidden])) { display: flex; width: auto; }
+}
 .card-camera-open { margin-bottom: 18px; }
 .photo-analysis { display: grid; justify-items: center; gap: 7px; }
 .photo-analysis-status { color: var(--green); }

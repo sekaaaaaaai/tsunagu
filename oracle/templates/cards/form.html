@@ -44,19 +44,27 @@
     </div>
   {% endif %}
   {% if can_analyze and not card and not form.is_bound %}
-    <section class="card-camera" data-card-camera hidden aria-label="カメラで名刺を読み取る">
+    <dialog class="card-camera" data-card-camera aria-labelledby="card-camera-title">
       <div class="card-camera-preview" data-camera-preview hidden>
         <video playsinline muted autoplay aria-label="カメラのプレビュー"></video>
         <div class="card-camera-guide" data-camera-guide aria-hidden="true"></div>
       </div>
-      <p role="status" data-camera-status></p>
-      <p class="muted small">撮影した写真をOpenAIに送信して読み取ります。</p>
-      <div class="card-camera-actions">
-        <button type="button" class="button" data-camera-manual>手入力する</button>
-        <button type="button" class="button" data-camera-retry hidden>カメラを起動</button>
-        <button type="button" class="button" data-camera-capture hidden>撮影して読み取る</button>
-      </div>
-    </section>
+      <header class="card-camera-header">
+        <button type="button" class="card-camera-back" data-camera-close aria-label="戻る"><span aria-hidden="true">‹</span></button>
+        <h2 id="card-camera-title">名刺を読み取る</h2>
+      </header>
+      <footer class="card-camera-footer">
+        <div class="card-camera-instructions">
+          <p class="card-camera-status" role="status" data-camera-status></p>
+          <p class="card-camera-note">撮影した写真をOpenAIに送信して読み取ります。</p>
+        </div>
+        <div class="card-camera-actions">
+          <button type="button" class="button" data-camera-manual>手入力する</button>
+          <button type="button" class="card-camera-shutter" data-camera-capture hidden aria-label="撮影して読み取る"></button>
+          <button type="button" class="button" data-camera-retry hidden>カメラを起動</button>
+        </div>
+      </footer>
+    </dialog>
   {% endif %}
   <div data-card-entry>
   {% if can_analyze and not card and not form.is_bound %}

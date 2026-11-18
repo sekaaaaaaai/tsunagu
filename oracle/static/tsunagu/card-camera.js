@@ -2,12 +2,12 @@
 
 window.attachTsunaguCamera = function attachCamera(form, useCapturedPhoto, draftReady) {
   const panel = form.querySelector("[data-card-camera]");
-  if (!panel || !navigator.mediaDevices?.getUserMedia || typeof DataTransfer !== "function"
+  if (!panel?.showModal || !navigator.mediaDevices?.getUserMedia || typeof DataTransfer !== "function"
     || !window.tsunaguCardDetection) return;
 
-  const entry = form.querySelector("[data-card-entry]");
   const offer = form.querySelector("[data-draft-offer]");
   const open = form.querySelector("[data-camera-open]");
+  const close = panel.querySelector("[data-camera-close]");
   const manual = panel.querySelector("[data-camera-manual]");
   const retry = panel.querySelector("[data-camera-retry]");
   const shutter = panel.querySelector("[data-camera-capture]");
@@ -38,8 +38,7 @@ window.attachTsunaguCamera = function attachCamera(form, useCapturedPhoto, draft
 
   function showEntry() {
     stop();
-    panel.hidden = true;
-    entry.hidden = false;
+    panel.close();
   }
 
   function showRetry(message) {
@@ -109,26 +108,37 @@ window.attachTsunaguCamera = function attachCamera(form, useCapturedPhoto, draft
       const layout = geometry();
       if (!layout) return;
       const { source, frame } = layout;
-      const scale = Math.min(1, 260 / Math.max(source.width, source.height));
-      const width = Math.max(1, Math.round(source.width * scale));
-      const height = Math.max(1, Math.round(source.height * scale));
+      // Sample around the guide so a tall screen doesn't shrink the card in the detector.
+      const sampleX = Math.max(0, frame.x - frame.width * 0.12);
+      const sampleY = Math.max(0, frame.y - frame.height * 0.18);
+      const sampleWidth = Math.min(1 - sampleX, frame.width * 1.24);
+      const sampleHeight = Math.min(1 - sampleY, frame.height * 1.36);
+      const sourceWidth = source.width * sampleWidth;
+      const sourceHeight = source.height * sampleHeight;
+      const scale = Math.min(1, 260 / Math.max(sourceWidth, sourceHeight));
+      const width = Math.max(1, Math.round(sourceWidth * scale));
+      const height = Math.max(1, Math.round(sourceHeight * scale));
       if (sample.width !== width || sample.height !== height) {
         sample.width = width;
         sample.height = height;
         previousPixels = null;
       }
       try {
-        sampleContext.drawImage(video, source.x, source.y, source.width, source.height,
-          0, 0, sample.width, sample.height);
+        sampleContext.drawImage(video, source.x + sampleX * source.width, source.y + sampleY * source.height,
+          sourceWidth, sourceHeight, 0, 0, sample.width, sample.height);
         const data = sampleContext.getImageData(0, 0, sample.width, sample.height);
         const box = window.tsunaguCardDetection.detectCard(data, {
-          x: frame.x * sample.width, y: frame.y * sample.height,
-          width: frame.width * sample.width, height: frame.height * sample.height,
+          x: (frame.x - sampleX) / sampleWidth * sample.width,
+          y: (frame.y - sampleY) / sampleHeight * sample.height,
+          width: frame.width / sampleWidth * sample.width,
+          height: frame.height / sampleHeight * sample.height,
         });
         const now = performance.now();
         const candidate = box && {
-          x: box.x / sample.width, y: box.y / sample.height,
-          width: box.width / sample.width, height: box.height / sample.height,
+          x: sampleX + box.x / sample.width * sampleWidth,
+          y: sampleY + box.y / sample.height * sampleHeight,
+          width: box.width / sample.width * sampleWidth,
+          height: box.height / sample.height * sampleHeight,
         };
         guide.toggleAttribute("data-aligned", Boolean(candidate));
         const message = candidate ? "そのまま動かさずにお待ちください。" : "名刺を枠に合わせてください。";
@@ -148,10 +158,9 @@ window.attachTsunaguCamera = function attachCamera(form, useCapturedPhoto, draft
   }
 
   async function start() {
-    stop();
     if (!offer.hidden) return;
-    panel.hidden = false;
-    entry.hidden = true;
+    stop();
+    if (!panel.open) panel.showModal();
     retry.hidden = true;
     status.textContent = "カメラを起動しています…";
     const current = attempt;
@@ -186,14 +195,19 @@ window.attachTsunaguCamera = function attachCamera(form, useCapturedPhoto, draft
     if (layout && video.readyState >= 2) void capture(layout, layout.frame);
   });
   open.addEventListener("click", start);
+  close.addEventListener("click", showEntry);
   retry.addEventListener("click", start);
   manual.addEventListener("click", () => {
     showEntry();
     form.elements.namedItem("name").focus();
   });
+  panel.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    showEntry();
+  });
   form.addEventListener("submit", stop);
   window.addEventListener("pagehide", () => {
-    if (!panel.hidden) showRetry("カメラを再開できます。");
+    if (panel.open) showRetry("カメラを再開できます。");
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && stream) showRetry("カメラを再開できます。");
@@ -201,8 +215,7 @@ window.attachTsunaguCamera = function attachCamera(form, useCapturedPhoto, draft
 
   const initialAttempt = attempt;
   open.hidden = false;
-  panel.hidden = false;
-  entry.hidden = true;
+  panel.showModal();
   status.textContent = "下書きを確認しています…";
   draftReady.then((ready) => {
     if (attempt !== initialAttempt) return;
